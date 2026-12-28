@@ -4,8 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#0d9488">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="manifest.json?v=1777247226404">
+    <link rel="apple-touch-icon" href="icon-192.png">
     <title>Editor Jadwal Perawat - UPTD Puskesmas Sampanahan</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
@@ -57,6 +60,7 @@
             text-align: left; padding-left: 12px !important; padding-right: 4px !important;
             font-weight: 700; color: #0f292a; min-width: 115px; max-width: 155px;
             border-right: 2px solid #5eead4 !important; height: 44px; font-size: 9px;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.02);
         }
         @media (min-width: 768px) {
             .sticky-col { min-width: 175px; padding-left: 16px !important; height: 52px; font-size: 11px; }
@@ -74,6 +78,7 @@
         .cell-P { background-color: #d1fae5 !important; color: #065f46 !important; }
         .cell-S { background-color: #ffedd5 !important; color: #9a3412 !important; }
         .cell-M { background-color: #ede9fe !important; color: #5b21b6 !important; }
+        .cell-POLI { background-color: #e0e7ff !important; color: #4338ca !important; }
         .cell-L { background-color: #f1f5f9 !important; color: #475569 !important; }
         .cell-UGD { background-color: #cffafe !important; color: #0e7490 !important; }
         .cell-RANAP { background-color: #ccfbf1 !important; color: #115e59 !important; }
@@ -123,13 +128,19 @@
             padding: 8px 16px; border-radius: 10px; font-size: 9px;
             font-weight: 800; text-transform: uppercase; transition: all 0.2s ease;
         }
-        .btn-toggle.active { background: var(--primary); color: #ffffff; }
+        .btn-toggle.active { background: var(--primary); color: #ffffff; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
         .btn-toggle.inactive { background: transparent; color: #0f766e; }
 
         .export-footer {
             display: none; margin-top: 15px; padding-top: 10px;
             border-top: 1px solid #99f6e4; justify-content: space-between; align-items: center;
         }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-slideIn { animation: slideIn 0.3s ease-out forwards; }
     </style>
 </head>
 <body class="p-2 md:p-8">
@@ -142,10 +153,10 @@
         <div class="flex justify-between items-center mb-3">
             <div>
                 <h3 class="font-black text-teal-950 text-base uppercase">Manajemen Perawat</h3>
-                <p class="text-[9px] font-bold text-teal-600 uppercase tracking-widest">UGD & Rawat Inap • Sinkron Absensi</p>
+                <p class="text-[9px] font-bold text-teal-600 uppercase tracking-widest">Daftar Perawat Terhubung Absensi</p>
             </div>
             <div class="flex items-center gap-1.5">
-                <button onclick="syncNursesFromAttendanceDb()" class="px-2.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-800 rounded-lg text-[8px] font-black uppercase border border-teal-200">
+                <button onclick="syncOfficersFromAttendanceDb()" class="px-2.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-800 rounded-lg text-[8px] font-black uppercase border border-teal-200">
                     🔄 Ambil Absensi
                 </button>
                 <button onclick="closeAddNurseModal()" class="w-8 h-8 flex items-center justify-center bg-teal-50 rounded-full text-teal-600">✕</button>
@@ -156,7 +167,7 @@
             <label class="text-[9px] font-black uppercase text-teal-600 block mb-2">Tambah Perawat Baru</label>
             <div class="flex flex-col gap-2">
                 <input type="text" id="new-nurse-input" class="w-full bg-teal-50/60 border-2 border-teal-100 p-3 rounded-xl outline-none focus:border-teal-600 font-bold text-xs uppercase text-teal-950" placeholder="Nama Lengkap Perawat...">
-                <button onclick="submitNewNurse()" class="w-full py-3 rounded-xl font-black text-[10px] uppercase bg-teal-600 hover:bg-teal-700 text-white">Tambah</button>
+                <button onclick="submitNewNurse()" class="w-full py-3 rounded-xl font-black text-[10px] uppercase bg-teal-600 hover:bg-teal-700 text-white shadow-lg shadow-teal-100">Tambah</button>
             </div>
         </div>
     </div>
@@ -168,7 +179,7 @@
         <div class="flex justify-between items-center mb-3">
             <div>
                 <h3 class="font-black text-teal-950 text-base uppercase">Daftar Nama Shift</h3>
-                <p class="text-[9px] font-bold text-teal-600 uppercase tracking-widest">Kategori Pilihan Jadwal Perawat</p>
+                <p class="text-[9px] font-bold text-teal-600 uppercase tracking-widest">Kategori Pilihan Jadwal</p>
             </div>
             <button onclick="closeShiftModal()" class="w-8 h-8 flex items-center justify-center bg-teal-50 rounded-full text-teal-600">✕</button>
         </div>
@@ -176,8 +187,8 @@
         <div class="border-t border-teal-100 pt-4 mt-2">
             <label class="text-[9px] font-black uppercase text-teal-600 block mb-2">Tambah Jenis Shift Baru</label>
             <div class="flex flex-col gap-2">
-                <input type="text" id="new-shift-input" maxlength="10" class="w-full bg-teal-50/60 border-2 border-teal-100 p-3 rounded-xl outline-none focus:border-teal-600 font-bold text-xs uppercase text-teal-950" placeholder="Contoh: P, S, M, L, UGD, RANAP">
-                <button onclick="submitNewShift()" class="w-full py-3 rounded-xl font-black text-[10px] uppercase bg-teal-900 text-white">Tambah Shift</button>
+                <input type="text" id="new-shift-input" maxlength="10" class="w-full bg-teal-50/60 border-2 border-teal-100 p-3 rounded-xl outline-none focus:border-teal-600 font-bold text-xs uppercase text-teal-950" placeholder="Contoh: LIBUR, CUTI, I, atau L">
+                <button onclick="submitNewShift()" class="w-full py-3 rounded-xl font-black text-[10px] uppercase bg-teal-900 text-white shadow-lg">Tambah Shift</button>
             </div>
         </div>
     </div>
@@ -221,7 +232,7 @@
             <div class="flex-1">
                 <h1 class="text-xl font-black tracking-tighter uppercase leading-none text-teal-950">Editor <span class="text-teal-600">Jadwal Perawat</span></h1>
                 <div class="flex flex-wrap items-center gap-2 mt-1">
-                    <p class="text-[9px] font-bold text-teal-600 uppercase tracking-widest">UGD & Rawat Inap • Puskesmas Sampanahan</p>
+                    <p class="text-[9px] font-bold text-teal-600 uppercase tracking-widest">Puskesmas Sampanahan</p>
                     <button id="license-badge-btn" onclick="openLicenseModal()" class="px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-teal-100 text-teal-800 border border-teal-200">
                         ⏳ Cek Lisensi...
                     </button>
@@ -230,20 +241,17 @@
         </div>
 
         <div class="action-grid w-full lg:w-auto">
-            <a href="rekap-perawat.html" class="py-3 px-2 md:px-4 bg-white border border-teal-200 text-teal-800 rounded-xl text-[9px] font-black uppercase flex items-center justify-center gap-1.5 shadow-sm">
-                📊 Rekap
-            </a>
-            <button onclick="openAddNurseModal()" class="py-3 px-2 md:px-4 bg-teal-900 hover:bg-teal-950 text-white rounded-xl text-[9px] font-black uppercase flex items-center justify-center gap-1.5">
-                🧑‍⚕️ Perawat
+            <button onclick="openAddNurseModal()" class="py-3 px-2 md:px-5 bg-teal-900 hover:bg-teal-950 text-white rounded-xl text-[9px] font-black uppercase flex items-center justify-center gap-2">
+                <span>👥</span> Perawat
             </button>
-            <button onclick="openShiftModal()" class="py-3 px-2 md:px-4 bg-cyan-700 hover:bg-cyan-800 text-white rounded-xl text-[9px] font-black uppercase flex items-center justify-center gap-1.5">
-                ⚡ Shift
+            <button onclick="openShiftModal()" class="py-3 px-2 md:px-5 bg-cyan-700 hover:bg-cyan-800 text-white rounded-xl text-[9px] font-black uppercase flex items-center justify-center gap-2 shadow-sm">
+                <span>⚡</span> Shift
             </button>
-            <button onclick="exportToImage(event)" class="py-3 px-2 md:px-4 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-[9px] font-black uppercase flex items-center justify-center gap-1.5">
+            <button onclick="exportToImage(event)" class="py-3 px-2 md:px-5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-[9px] font-black uppercase shadow-lg shadow-amber-100 flex items-center justify-center gap-2">
                 📸 Foto
             </button>
-            <button onclick="saveToCloud()" id="btn-save" class="py-3 px-2 md:px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[9px] font-black uppercase flex items-center justify-center gap-1.5">
-                💾 Simpan
+            <button onclick="saveToCloud()" id="btn-save" class="py-3 px-2 md:px-5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[9px] font-black uppercase shadow-xl shadow-emerald-100 flex items-center justify-center gap-2">
+                <span>💾</span> Simpan
             </button>
         </div>
     </div>
@@ -265,13 +273,15 @@
             </div>
         </div>
 
-        <div id="week-selector-container" class="hidden w-full bg-teal-50/80 p-3 rounded-xl border border-teal-200">
+        <div id="week-selector-container" class="hidden w-full bg-teal-50/80 p-3 rounded-xl border border-teal-200 animate-slideIn">
             <label class="text-[9px] font-black uppercase text-teal-800 block mb-1.5 ml-1">Pilih Minggu Kerja (Sen-Min):</label>
-            <select id="select-week" onchange="renderTable()" class="bg-white border border-teal-200 rounded-xl px-3 py-2.5 text-[10px] font-bold outline-none w-full text-teal-950"></select>
+            <select id="select-week" onchange="renderTable()" class="bg-white border border-teal-200 rounded-xl px-3 py-2.5 text-[10px] font-bold outline-none w-full text-teal-950 shadow-sm"></select>
         </div>
 
         <div class="flex flex-col md:flex-row gap-3">
-            <input type="text" id="search-nurse" oninput="renderTable()" placeholder="Cari nama lengkap perawat..." class="flex-1 bg-teal-50/40 border border-teal-200 rounded-xl px-4 py-2.5 text-[10px] font-bold text-teal-950 outline-none focus:border-teal-600">
+            <div class="flex-1">
+                <input type="text" id="search-nurse" oninput="renderTable()" placeholder="Cari nama lengkap perawat..." class="w-full bg-teal-50/40 border border-teal-200 rounded-xl px-4 py-2.5 text-[10px] font-bold text-teal-950 outline-none focus:border-teal-600">
+            </div>
             <div id="toolbar-legend" class="flex flex-wrap gap-2 text-[8px] font-black uppercase text-teal-950 justify-center items-center"></div>
         </div>
     </div>
@@ -279,11 +289,10 @@
     <!-- AREA CAPTURE -->
     <div id="capture-area" class="excel-container">
         <div id="export-header" class="hidden mb-4 text-center">
-            <h2 class="text-base font-black uppercase tracking-tighter text-teal-950">Jadwal Jaga Perawat (UGD & Rawat Inap)</h2>
+            <h2 class="text-base font-black uppercase tracking-tighter text-teal-950">Jadwal Jaga Perawat</h2>
             <p id="export-period-label" class="text-[9px] font-bold text-teal-700 uppercase mt-1"></p>
         </div>
 
-        <!-- KALENDER JADWAL JAGA -->
         <div class="table-wrapper">
             <table id="main-table">
                 <thead id="table-head"></thead>
@@ -303,7 +312,9 @@
 
     <div class="mt-4 flex flex-col md:flex-row justify-between items-center gap-2">
         <p class="text-[8px] font-bold text-teal-600 uppercase italic text-center">* Geser tabel ke samping untuk melihat seluruh tanggal.</p>
-        <button onclick="exportToExcel()" class="text-[9px] font-black uppercase text-teal-700 hover:underline">📥 Unduh Excel (.xlsx)</button>
+        <div class="flex gap-4">
+            <button onclick="exportToExcel()" class="text-[9px] font-black uppercase text-teal-700 hover:underline">📥 Unduh Excel (.xlsx)</button>
+        </div>
     </div>
 </div>
 
@@ -324,24 +335,25 @@
     };
 
     const TENANT_ID = "puskesmas_sampanahan";
-    const CANDIDATE_COLLECTIONS = ["users", "perawat", "absensi", "pegawai", "petugas", "karyawan", "staff"];
+    const CANDIDATE_COLLECTIONS = ["users", "absensi", "perawat", "pegawai", "petugas", "karyawan", "staff"];
     const LOCAL_STORAGE_KEY = "schedule_perawat_db_cache";
-    const SCHED_BACKUP_PREFIX = "ugd_jadwal_jaga_perawat_backup_";
+    const SCHED_BACKUP_PREFIX = "ugd_jadwal_jaga_backup_";
 
     const app = initializeApp(firebaseConfig);
     const firestoreDb = getFirestore(app);
-    const SCHEDULE_DOC_REF = doc(firestoreDb, "jadwal_config_perawat", "main");
+    const SCHEDULE_DOC_REF = doc(firestoreDb, "jadwal_config", "main");
     const SUB_DOC_REF = doc(firestoreDb, "app_subscriptions", TENANT_ID);
 
     let db = {
         officers: [],
         schedule: {},
-        config: { shifts: ["P", "S", "M", "L", "UGD", "RANAP"] }
+        config: { shifts: ["P", "S", "M", "POLI"] }
     };
     let nurseMetaByName = {};
     let viewMode = 'monthly';
     let appMode = 'view';
-    let licenseState = { valid: true, inGrace: false, message: "Memeriksa..." };
+    let isSavingCloud = false;
+    let licenseState = { valid: false, inGrace: false, message: "Memeriksa status lisensi..." };
 
     const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
     const dayNames = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
@@ -351,7 +363,7 @@
         const container = document.getElementById('toast-container');
         const t = document.createElement('div');
         t.className = 'toast show';
-        t.innerHTML = `<span>🩺</span> <span class="font-bold text-[9px] uppercase tracking-wider text-teal-950">${msg}</span>`;
+        t.innerHTML = `<span>✅</span> <span class="font-bold text-[9px] uppercase tracking-wider text-teal-950">${msg}</span>`;
         container.appendChild(t);
         setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 400); }, 3000);
     }
@@ -366,6 +378,16 @@
         if (!Array.isArray(rawList)) return [];
         return Array.from(new Set(rawList.map(n => normalizeFullName(n)).filter(Boolean)));
     }
+    function normalizeScheduleMap(rawSched) {
+        if (!rawSched || typeof rawSched !== "object") return {};
+        const clean = {};
+        Object.keys(rawSched).forEach(k => {
+            const nk = normalizeFullName(k);
+            if (!nk) return;
+            clean[nk] = { ...(clean[nk] || {}), ...(rawSched[k] || {}) };
+        });
+        return clean;
+    }
 
     function registerNurseMeta(cleanName, d = {}) {
         const key = normalizeNameKey(cleanName);
@@ -373,7 +395,7 @@
         const prev = nurseMetaByName[key] || {};
         nurseMetaByName[key] = {
             nama: d.nama || prev.nama || cleanName,
-            profesi: d.profesi || prev.profesi || "Perawat",
+            profesi: d.profesi || prev.profesi || "Perawat UGD",
             id_unik: String(d.id_unik || prev.id_unik || "").toUpperCase(),
             no_wa: String(d.no_wa || prev.no_wa || "")
         };
@@ -381,7 +403,21 @@
 
     function syncOfficersMeta() {
         db.officers = normalizeOfficersList(db.officers);
+        db.schedule = normalizeScheduleMap(db.schedule);
         db.officers.forEach(n => registerNurseMeta(n));
+    }
+
+    function applyEditButtonsState() {
+        const editButtons = document.querySelectorAll('.action-grid button:not([onclick^="exportToImage"])');
+        editButtons.forEach(btn => {
+            if (appMode === 'view') {
+                btn.style.opacity = '0.5';
+                btn.style.pointerEvents = 'none';
+            } else {
+                btn.style.opacity = '1';
+                btn.style.pointerEvents = 'auto';
+            }
+        });
     }
 
     /* ---------- LISENSI 1 TAHUN & VOUCHER ---------- */
@@ -469,6 +505,7 @@
 
                 tx.update(codeRef, { status: "used", usedBy: TENANT_ID, usedAt: serverTimestamp() });
                 tx.set(SUB_DOC_REF, {
+                    tenantId: TENANT_ID,
                     tenantName: subData.tenantName || "Puskesmas Sampanahan",
                     status: "active",
                     graceDays: subData.graceDays ?? 3,
@@ -490,100 +527,157 @@
         }
     };
 
-    /* ---------- SINKRONISASI & JADWAL PERAWAT ---------- */
+    /* ---------- SINKRONISASI ABSENSI & KALENDER ---------- */
     function extractNurseNameFromDoc(d) {
         if (!d || typeof d !== "object") return "";
-        return normalizeFullName(d.namaLengkap ?? d.nama_lengkap ?? d.namaPerawat ?? d.nama ?? d.namaPetugas ?? d.fullName ?? d.name ?? "");
-    }
-    function isNurseRoleDoc(d) {
-        if (!d || typeof d !== "object") return false;
-        const r = String(d.role ?? d.jabatan ?? d.profesi ?? d.kategori ?? d.unit ?? "").toLowerCase();
-        return r.includes("perawat") || r.includes("nurse") || r.includes("ners") || r.includes("ugd") || r.includes("rawat inap") || r.includes("ranap");
+        const raw =
+            d.namaLengkap ?? d.nama_lengkap ?? d.namaPerawat ?? d.nama_perawat ??
+            d.nama ?? d.namaPetugas ?? d.nama_petugas ?? d.officerName ??
+            d.officer_name ?? d.fullName ?? d.full_name ?? d.name ?? "";
+        return normalizeFullName(raw);
     }
 
-    window.syncNursesFromAttendanceDb = async function (silent = false) {
+    function isNurseRoleDoc(d) {
+        if (!d || typeof d !== "object") return true;
+        const r = String(d.role ?? d.jabatan ?? d.profesi ?? d.kategori ?? d.jenis_nakes ?? d.unit ?? "").toLowerCase().trim();
+        if (!r) return true;
+        return r.includes("perawat") || r.includes("nurse") || r.includes("ns") || r.includes("ugd") || r.includes("rawat");
+    }
+
+    window.syncOfficersFromAttendanceDb = async function (silent = false) {
         try {
-            const names = [];
+            const nurseNames = [];
+            const fallbackNames = [];
+            let foundAnyDoc = false;
+
             for (const colName of CANDIDATE_COLLECTIONS) {
                 const snap = await getDocs(collection(firestoreDb, colName));
                 if (!snap.empty) {
-                    snap.forEach(ds => {
-                        const d = ds.data() || {};
+                    foundAnyDoc = true;
+                    snap.forEach(docSnap => {
+                        const d = docSnap.data() || {};
                         if (d.aktif === false || String(d.status || "").toUpperCase() === "NONAKTIF") return;
-                        const nm = extractNurseNameFromDoc(d);
-                        if (nm && (colName === "perawat" || isNurseRoleDoc(d))) {
-                            registerNurseMeta(nm, d);
-                            names.push(nm);
-                        }
+                        const cleanName = extractNurseNameFromDoc(d);
+                        if (!cleanName) return;
+                        registerNurseMeta(cleanName, d);
+                        if (isNurseRoleDoc(d)) nurseNames.push(cleanName);
+                        else fallbackNames.push(cleanName);
                     });
-                    if (names.length > 0) break;
+                    if (nurseNames.length > 0) break;
                 }
             }
-            if (names.length === 0) {
-                if (!silent) showToast("Data perawat di absensi belum ditemukan.");
+
+            const pickedNames = nurseNames.length > 0 ? nurseNames : fallbackNames;
+            if (!foundAnyDoc || pickedNames.length === 0) {
+                if (!silent) showToast("Nama perawat di database absensi belum ditemukan.");
                 return;
             }
-            db.officers = normalizeOfficersList([...db.officers, ...names]);
-            syncOfficersMeta(); saveToLocalCache();
-            renderTable(false);
+
+            db.officers = normalizeOfficersList([...db.officers, ...pickedNames]);
+            syncOfficersMeta();
+            saveToLocalCache();
+            renderTable();
             if (document.getElementById("modal-add-nurse").style.display === "flex") renderNurseManagerList();
-            if (!silent) showToast(`${names.length} nama perawat disinkron`);
-        } catch (e) {
-            if (!silent) showToast("Gagal membaca database absensi");
+            if (!silent) showToast(`${pickedNames.length} nama perawat dimuat dari absensi`);
+        } catch (err) {
+            console.error("Gagal sinkron nama perawat dari database absensi:", err);
+            if (!silent) showToast("Gagal membaca database absensi (cek izin/aturan Firestore)");
         }
     };
 
-    function getShiftForDate(sched, name, year, monthIdx, day) {
-        const key = normalizeFullName(name);
-        if (!key || !sched) return "";
-        const mKey = Object.keys(sched).find(k => normalizeFullName(k) === key);
-        if (!mKey || !sched[mKey]) return "";
-        const o = sched[mKey];
-        if (o[year]?.[monthIdx]?.[day] !== undefined) return String(o[year][monthIdx][day] || "").trim().toUpperCase();
+    function getShiftForDate(scheduleObj, officerName, year, monthIndex, day) {
+        const targetKey = normalizeFullName(officerName);
+        if (!targetKey || !scheduleObj || typeof scheduleObj !== "object") return "";
+        const matchedKey = Object.keys(scheduleObj).find(k => normalizeFullName(k) === targetKey);
+        if (!matchedKey) return "";
+        const byOfficer = scheduleObj[matchedKey];
+        if (!byOfficer || typeof byOfficer !== "object") return "";
+
+        if (byOfficer[year]?.[monthIndex]?.[day] !== undefined) {
+            return String(byOfficer[year][monthIndex][day] || "").trim().toUpperCase();
+        }
+        if (year === 2026 && monthIndex === 3 && byOfficer[day] !== undefined) {
+            return String(byOfficer[day] || "").trim().toUpperCase();
+        }
         return "";
     }
 
-    function mapShiftCodeToBucket(code) {
+    function mapShiftCodeToIndexBucket(code) {
         const c = String(code || "").trim().toUpperCase();
         if (c === "P" || c === "PAGI") return "Pagi";
         if (c === "S" || c === "SIANG") return "Siang";
         if (c === "M" || c === "MALAM") return "Malam";
-        return c || null;
+        if (c === "I" || c === "IZIN") return "Izin";
+        if (c === "C" || c === "CUTI") return "Cuti";
+        return null;
     }
 
-    async function syncJadwalJagaCollection(year, monthIdx) {
-        const ym = `${year}-${String(monthIdx + 1).padStart(2, "0")}`;
-        const dim = new Date(year, monthIdx + 1, 0).getDate();
+    function buildMonthlyDaysForIndex(year, monthIndex) {
+        const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
         const daysMap = {};
-        for (let d = 1; d <= dim; d++) {
-            const ymd = `${ym}-${String(d).padStart(2, "0")}`;
-            const buckets = { Pagi: [], Siang: [], Malam: [] };
-            db.officers.forEach(name => {
-                const bucket = mapShiftCodeToBucket(getShiftForDate(db.schedule, name, year, monthIdx, d));
-                if (!bucket) return;
-                if (!buckets[bucket]) buckets[bucket] = [];
+        const cleanOfficers = normalizeOfficersList(db.officers);
+
+        for (let d = 1; d <= daysInMonth; d++) {
+            const ymd = `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+            const buckets = { Pagi: [], Siang: [], Malam: [], Izin: [], Cuti: [] };
+
+            cleanOfficers.forEach(name => {
+                const shiftCode = getShiftForDate(db.schedule, name, year, monthIndex, d);
+                const bucketName = mapShiftCodeToIndexBucket(shiftCode);
+                if (!bucketName) return;
+
                 const meta = nurseMetaByName[normalizeNameKey(name)] || {};
-                buckets[bucket].push({ nama: meta.nama || name, profesi: "Perawat", id_unik: meta.id_unik || "", no_wa: meta.no_wa || "" });
+                buckets[bucketName].push({
+                    nama: meta.nama || name,
+                    profesi: meta.profesi || "Perawat UGD",
+                    id_unik: meta.id_unik || "",
+                    no_wa: meta.no_wa || ""
+                });
             });
+
             daysMap[ymd] = buckets;
         }
-        try { localStorage.setItem(SCHED_BACKUP_PREFIX + ym, JSON.stringify({ bulan: ym, days: daysMap })); } catch (_) {}
-        await setDoc(doc(firestoreDb, "jadwal_jaga_perawat", ym), { bulan: ym, days: daysMap, updated_at: new Date().toISOString() }, { merge: true });
+        return daysMap;
+    }
+
+    async function syncJadwalJagaIndexCollection(year, monthIndex) {
+        const ym = `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
+        const daysMap = buildMonthlyDaysForIndex(year, monthIndex);
+
+        try {
+            localStorage.setItem(SCHED_BACKUP_PREFIX + ym, JSON.stringify({
+                bulan: ym,
+                days: daysMap,
+                saved_at: new Date().toISOString()
+            }));
+        } catch (_) {}
+
+        await setDoc(doc(firestoreDb, "jadwal_jaga", ym), {
+            bulan: ym,
+            days: daysMap,
+            updated_at: new Date().toISOString()
+        }, { merge: true });
     }
 
     function loadFromLocalCache() {
-        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-        if (!raw) return;
+        const cachedData = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (!cachedData) return;
         try {
-            const p = JSON.parse(raw);
+            const parsed = JSON.parse(cachedData);
             db = {
-                officers: normalizeOfficersList(p.officers),
-                schedule: p.schedule && typeof p.schedule === "object" ? p.schedule : {},
-                config: { shifts: p.config?.shifts?.length ? p.config.shifts : ["P", "S", "M", "L", "UGD", "RANAP"] }
+                officers: normalizeOfficersList(parsed.officers),
+                schedule: normalizeScheduleMap(parsed.schedule),
+                config: {
+                    shifts: (Array.isArray(parsed.config?.shifts) && parsed.config.shifts.length > 0)
+                        ? parsed.config.shifts
+                        : ["P", "S", "M", "POLI"]
+                }
             };
             syncOfficersMeta();
+            renderTable();
         } catch (_) {}
     }
+
     function saveToLocalCache() {
         syncOfficersMeta();
         localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(db));
@@ -597,81 +691,168 @@
         appMode = mode;
         document.getElementById('app-mode-view').className = mode === 'view' ? 'btn-toggle active flex-1 text-center' : 'btn-toggle inactive flex-1 text-center';
         document.getElementById('app-mode-edit').className = mode === 'edit' ? 'btn-toggle active flex-1 text-center' : 'btn-toggle inactive flex-1 text-center';
+        applyEditButtonsState();
         renderTable();
         showToast("Mode " + mode.toUpperCase());
     };
 
-    window.openShiftModal = function () { if (appMode !== 'edit') return showToast("Aktifkan mode Edit dulu"); renderShiftManagerList(); document.getElementById('modal-shift-settings').style.display = 'flex'; };
-    window.closeShiftModal = function () { document.getElementById('modal-shift-settings').style.display = 'none'; };
-    function renderShiftManagerList() {
-        document.getElementById('shift-manager-list').innerHTML = db.config.shifts.map((c, i) => `
-            <div class="list-item"><span class="text-[10px] font-black uppercase text-teal-950">${c}</span>
-            <button onclick="deleteShift(${i})" class="w-7 h-7 bg-rose-100 text-rose-600 rounded-lg text-[10px]">🗑️</button></div>`).join('');
-    }
-    window.submitNewShift = function () {
-        const inp = document.getElementById('new-shift-input');
-        const c = inp.value.trim().toUpperCase();
-        if (!c || db.config.shifts.includes(c)) return;
-        db.config.shifts.push(c); inp.value = "";
-        renderShiftManagerList(); renderTable(); saveToLocalCache();
+    window.openShiftModal = function () {
+        if (appMode === 'view') return;
+        renderShiftManagerList();
+        document.getElementById('modal-shift-settings').style.display = 'flex';
+        document.getElementById('new-shift-input').focus();
     };
-    window.deleteShift = function (i) {
-        if (["P", "S", "M"].includes(db.config.shifts[i])) return alert("Shift dasar tidak bisa dihapus.");
-        db.config.shifts.splice(i, 1); renderShiftManagerList(); renderTable(); saveToLocalCache();
+    window.closeShiftModal = function () { document.getElementById('modal-shift-settings').style.display = 'none'; };
+
+    function renderShiftManagerList() {
+        document.getElementById('shift-manager-list').innerHTML = db.config.shifts.map((code, index) => `
+            <div class="list-item">
+                <span class="text-[10px] font-black uppercase text-teal-950">${code}</span>
+                <button onclick="deleteShift(${index})" class="w-7 h-7 bg-rose-50 text-rose-500 rounded-lg flex items-center justify-center text-[10px]">🗑️</button>
+            </div>
+        `).join('');
+    }
+
+    window.submitNewShift = function () {
+        const input = document.getElementById('new-shift-input');
+        const code = input.value.trim().toUpperCase();
+        if (!code) return showToast("Shift kosong!");
+        if (db.config.shifts.includes(code)) return showToast("Shift sudah ada!");
+        db.config.shifts.push(code);
+        input.value = "";
+        renderShiftManagerList();
+        renderTable();
+        saveToLocalCache();
+        showToast(`Shift ${code} ditambahkan`);
     };
 
-    window.openAddNurseModal = function () { if (appMode !== 'edit') return showToast("Aktifkan mode Edit dulu"); renderNurseManagerList(); document.getElementById('modal-add-nurse').style.display = 'flex'; };
+    window.deleteShift = function (index) {
+        const code = db.config.shifts[index];
+        if (["P", "S", "M"].includes(code)) return alert("Shift dasar tidak bisa dihapus.");
+        if (confirm(`Hapus kategori shift "${code}"?`)) {
+            db.config.shifts.splice(index, 1);
+            renderShiftManagerList();
+            renderTable();
+            saveToLocalCache();
+        }
+    };
+
+    window.openAddNurseModal = function () {
+        if (appMode === 'view') return;
+        renderNurseManagerList();
+        document.getElementById('modal-add-nurse').style.display = 'flex';
+        document.getElementById('new-nurse-input').focus();
+    };
     window.closeAddNurseModal = function () { document.getElementById('modal-add-nurse').style.display = 'none'; };
+
     function renderNurseManagerList() {
-        document.getElementById('nurse-manager-list').innerHTML = db.officers.map((n, i) => `
-            <div class="list-item"><span class="text-[10px] font-black uppercase text-teal-950 truncate mr-2">${n}</span>
-            <div class="flex gap-1.5"><button onclick="editNurseName(${i})" class="w-7 h-7 bg-teal-100 text-teal-800 rounded-lg text-[10px]">✏️</button>
-            <button onclick="deleteNurse(${i})" class="w-7 h-7 bg-rose-100 text-rose-600 rounded-lg text-[10px]">🗑️</button></div></div>`).join('');
+        const list = document.getElementById('nurse-manager-list');
+        if (db.officers.length === 0) {
+            list.innerHTML = `<p class="text-[9px] text-center text-teal-400 py-6 font-bold italic uppercase">Belum ada data perawat</p>`;
+            return;
+        }
+        list.innerHTML = db.officers.map((name, index) => `
+            <div class="list-item">
+                <span class="text-[10px] font-black uppercase text-teal-950 truncate mr-2">${name}</span>
+                <div class="flex gap-1.5 flex-shrink-0">
+                    <button onclick="editNurseName(${index})" class="w-7 h-7 bg-teal-100 text-teal-800 rounded-lg flex items-center justify-center text-[10px]">✏️</button>
+                    <button onclick="deleteNurse(${index})" class="w-7 h-7 bg-rose-50 text-rose-500 rounded-lg flex items-center justify-center text-[10px]">🗑️</button>
+                </div>
+            </div>
+        `).join('');
     }
+
     window.submitNewNurse = function () {
-        const inp = document.getElementById('new-nurse-input');
-        const nm = normalizeFullName(inp.value);
-        if (!nm || db.officers.includes(nm)) return;
-        db.officers.push(nm); registerNurseMeta(nm); inp.value = "";
-        renderNurseManagerList(); renderTable(); saveToLocalCache();
+        const input = document.getElementById('new-nurse-input');
+        const name = normalizeFullName(input.value);
+        if (!name) return showToast("Nama kosong!");
+        if (db.officers.includes(name)) return showToast("Sudah ada!");
+        db.officers.push(name);
+        registerNurseMeta(name);
+        input.value = "";
+        renderNurseManagerList();
+        renderTable();
+        saveToLocalCache();
+        showToast(`Perawat ${name} ditambahkan`);
     };
-    window.deleteNurse = function (i) {
-        const nm = db.officers[i];
-        if (!confirm(`Hapus ${nm}?`)) return;
-        db.officers.splice(i, 1); delete db.schedule[nm];
-        renderNurseManagerList(); renderTable(); saveToLocalCache();
+
+    window.deleteNurse = function (index) {
+        const name = normalizeFullName(db.officers[index]);
+        if (confirm(`Hapus ${name}?`)) {
+            db.officers.splice(index, 1);
+            Object.keys(db.schedule).forEach(k => {
+                if (normalizeFullName(k) === name) delete db.schedule[k];
+            });
+            renderNurseManagerList();
+            renderTable();
+            saveToLocalCache();
+            showToast("Berhasil dihapus");
+        }
     };
-    window.editNurseName = function (i) {
-        const oldN = db.officers[i];
-        const newN = normalizeFullName(prompt("Ubah Nama Lengkap Perawat:", oldN));
-        if (!newN || newN === oldN || db.officers.includes(newN)) return;
-        db.officers[i] = newN;
-        if (db.schedule[oldN]) { db.schedule[newN] = db.schedule[oldN]; delete db.schedule[oldN]; }
-        renderNurseManagerList(); renderTable(); saveToLocalCache();
+
+    window.editNurseName = function (index) {
+        const oldName = normalizeFullName(db.officers[index]);
+        const newName = prompt("Ubah Nama Lengkap Perawat:", oldName);
+        if (newName && newName.trim() !== "" && normalizeFullName(newName) !== oldName) {
+            const formatted = normalizeFullName(newName);
+            if (db.officers.includes(formatted)) return alert("Nama sudah ada!");
+            db.officers[index] = formatted;
+            registerNurseMeta(formatted, nurseMetaByName[normalizeNameKey(oldName)] || {});
+            const oldKey = Object.keys(db.schedule).find(k => normalizeFullName(k) === oldName);
+            if (oldKey) {
+                db.schedule[formatted] = { ...(db.schedule[formatted] || {}), ...(db.schedule[oldKey] || {}) };
+                delete db.schedule[oldKey];
+            }
+            renderNurseManagerList();
+            renderTable();
+            saveToLocalCache();
+            showToast("Nama diubah");
+        }
     };
 
     function initFilters() {
-        const ms = document.getElementById('select-month');
-        monthNames.forEach((m, i) => { const o = new Option(m, i); if (i === now.getMonth()) o.selected = true; ms.add(o); });
-        const ys = document.getElementById('select-year');
-        for (let y = now.getFullYear() - 1; y <= now.getFullYear() + 1; y++) { const o = new Option(y, y); if (y === now.getFullYear()) o.selected = true; ys.add(o); }
+        const monthSel = document.getElementById('select-month');
+        monthNames.forEach((m, i) => {
+            const opt = new Option(m, i);
+            if (i === now.getMonth()) opt.selected = true;
+            monthSel.add(opt);
+        });
+        const yearSel = document.getElementById('select-year');
+        for (let y = now.getFullYear() - 1; y <= now.getFullYear() + 1; y++) {
+            const opt = new Option(y, y);
+            if (y === now.getFullYear()) opt.selected = true;
+            yearSel.add(opt);
+        }
         updateWeekOptions();
     }
+
     window.handleMonthYearChange = function () { updateWeekOptions(); renderTable(); };
+
     function updateWeekOptions() {
-        const m = parseInt(document.getElementById('select-month').value);
-        const y = parseInt(document.getElementById('select-year').value);
-        const ws = document.getElementById('select-week'); ws.innerHTML = "";
-        let cur = new Date(y, m, 1);
-        cur.setDate(cur.getDate() - (cur.getDay() === 0 ? 6 : cur.getDay() - 1));
+        const month = parseInt(document.getElementById('select-month').value);
+        const year = parseInt(document.getElementById('select-year').value);
+        const weekSel = document.getElementById('select-week');
+        weekSel.innerHTML = "";
+
+        let current = new Date(year, month, 1);
+        let diff = current.getDay() === 0 ? 6 : current.getDay() - 1;
+        current.setDate(current.getDate() - diff);
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+
         for (let i = 0; i < 6; i++) {
-            const s = new Date(cur), e = new Date(cur); e.setDate(e.getDate() + 6);
-            if (s.getMonth() === m || e.getMonth() === m) {
-                ws.add(new Option(`Minggu ${i + 1} (${s.getDate()} ${monthNames[s.getMonth()].slice(0,3)} - ${e.getDate()} ${monthNames[e.getMonth()].slice(0,3)})`, `${s.getFullYear()}-${s.getMonth()}-${s.getDate()}`));
+            let weekStart = new Date(current);
+            let weekEnd = new Date(current); weekEnd.setDate(weekEnd.getDate() + 6);
+            if (weekStart.getMonth() === month || weekEnd.getMonth() === month) {
+                let label = `Minggu ${i + 1} (${weekStart.getDate()} ${monthNames[weekStart.getMonth()].slice(0, 3)} - ${weekEnd.getDate()} ${monthNames[weekEnd.getMonth()].slice(0, 3)})`;
+                let val = `${weekStart.getFullYear()}-${weekStart.getMonth()}-${weekStart.getDate()}`;
+                const opt = new Option(label, val);
+                if (today >= weekStart && today <= weekEnd) opt.selected = true;
+                weekSel.add(opt);
             }
-            cur.setDate(cur.getDate() + 7);
+            current.setDate(current.getDate() + 7);
         }
     }
+
     window.setViewMode = function (mode) {
         viewMode = mode;
         document.getElementById('view-monthly').className = mode === 'monthly' ? 'btn-toggle active flex-1 text-center' : 'btn-toggle inactive flex-1 text-center';
@@ -680,134 +861,210 @@
         renderTable(true);
     };
 
-    function getShiftClass(v) { return ["P", "S", "M", "L", "UGD", "RANAP"].includes(v) ? `cell-${v}` : (v ? "cell-custom" : ""); }
+    function getShiftClass(val) {
+        if (["P", "S", "M", "POLI", "L", "UGD", "RANAP"].includes(val)) return 'cell-' + val;
+        return val ? 'cell-custom' : '';
+    }
 
-    window.renderTable = function () {
-        const m = parseInt(document.getElementById('select-month').value);
-        const y = parseInt(document.getElementById('select-year').value);
-        const q = document.getElementById('search-nurse').value.toLowerCase();
-        const days = [];
+    function updateLegends() {
+        const toolbar = document.getElementById('toolbar-legend');
+        const exportL = document.getElementById('export-legend');
+        toolbar.innerHTML = db.config.shifts.map(sh =>
+            `<div class="flex items-center gap-1"><div class="w-2.5 h-2.5 rounded-sm ${getShiftClass(sh)}"></div> ${sh}</div>`
+        ).join('');
+        exportL.innerHTML = db.config.shifts.map(sh =>
+            `<div class="flex items-center"><div class="${getShiftClass(sh)}" style="width:14px;height:14px;border-radius:4px;"></div><span class="text-[8px] font-black uppercase ml-1">${sh}</span></div>`
+        ).join('') + `<div class="flex items-center"><div style="width:14px;height:14px;border-radius:4px;background:#ffe4e6;"></div><span class="text-[8px] font-black uppercase ml-1 text-rose-600">Minggu</span></div>`;
+    }
+
+    function scrollToToday() {
+        const col = document.getElementById('col-today');
+        const wrapper = document.querySelector('.table-wrapper');
+        if (col && wrapper) wrapper.scrollLeft = col.offsetLeft - (wrapper.clientWidth / 2);
+    }
+
+    window.renderTable = function (shouldScroll = false) {
+        const monthSelect = parseInt(document.getElementById('select-month').value);
+        const yearSelect = parseInt(document.getElementById('select-year').value);
+        const search = document.getElementById('search-nurse').value.toLowerCase();
+        let daysToRender = [];
+
         if (viewMode === 'weekly') {
-            const val = document.getElementById('select-week').value;
-            if (val) {
-                const [yy, mm, dd] = val.split('-').map(Number);
+            const weekVal = document.getElementById('select-week').value;
+            if (weekVal) {
+                const [yy, mm, dd] = weekVal.split('-').map(Number);
+                let startDate = new Date(yy, mm, dd);
                 for (let i = 0; i < 7; i++) {
-                    const dt = new Date(yy, mm, dd + i);
-                    days.push({ day: dt.getDate(), month: dt.getMonth(), year: dt.getFullYear(), isSunday: dt.getDay() === 0, dayName: dayNames[dt.getDay()] });
+                    let d = new Date(startDate); d.setDate(d.getDate() + i);
+                    daysToRender.push({ day: d.getDate(), month: d.getMonth(), year: d.getFullYear(), isSunday: d.getDay() === 0, dayName: dayNames[d.getDay()] });
                 }
             }
         } else {
-            const dim = new Date(y, m + 1, 0).getDate();
-            for (let d = 1; d <= dim; d++) {
-                const dt = new Date(y, m, d);
-                days.push({ day: d, month: m, year: y, isSunday: dt.getDay() === 0, dayName: dayNames[dt.getDay()] });
+            const daysInMonth = new Date(yearSelect, monthSelect + 1, 0).getDate();
+            for (let d = 1; d <= daysInMonth; d++) {
+                let dateObj = new Date(yearSelect, monthSelect, d);
+                daysToRender.push({ day: d, month: monthSelect, year: yearSelect, isSunday: dateObj.getDay() === 0, dayName: dayNames[dateObj.getDay()] });
             }
         }
-        document.getElementById('export-period-label').innerText = `Puskesmas Sampanahan • ${monthNames[m]} ${y}`;
-        const tl = db.config.shifts.map(s => `<div class="flex items-center gap-1"><div class="w-2.5 h-2.5 rounded-sm border border-teal-200 ${getShiftClass(s)}"></div>${s}</div>`).join('');
-        document.getElementById('toolbar-legend').innerHTML = tl;
-        document.getElementById('export-legend').innerHTML = db.config.shifts.map(s => `<div class="flex items-center gap-1"><div class="w-3.5 h-3.5 rounded border border-teal-200 ${getShiftClass(s)}"></div><span class="text-[8px] font-black uppercase">${s}</span></div>`).join('');
 
-        const td = new Date();
-        document.getElementById('table-head').innerHTML = `<tr><th class="sticky-col">Perawat</th>` + days.map(d => {
-            const isT = d.day === td.getDate() && d.month === td.getMonth() && d.year === td.getFullYear();
-            return `<th class="${d.isSunday ? 'cell-sunday' : ''} ${isT ? 'cell-today' : ''}"><div>${d.dayName}</div><div class="text-[10px]">${d.day}</div></th>`;
+        document.getElementById('export-period-label').innerText = `Puskesmas Sampanahan • ${monthNames[monthSelect]} ${yearSelect}`;
+        updateLegends();
+
+        const today = new Date();
+        const tDay = today.getDate(), tMonth = today.getMonth(), tYear = today.getFullYear();
+
+        document.getElementById('table-head').innerHTML = `<tr><th class="sticky-col">Perawat</th>` + daysToRender.map(d => {
+            const isToday = d.day === tDay && d.month === tMonth && d.year === tYear;
+            const classes = `${d.isSunday ? 'cell-sunday' : ''} ${isToday ? 'cell-today' : ''}`;
+            return `<th ${isToday ? 'id="col-today"' : ''} class="${classes}"><div class="mb-0.5">${d.dayName}</div><div class="text-[10px]">${d.day}</div></th>`;
         }).join('') + `</tr>`;
 
-        const list = db.officers.filter(n => n.toLowerCase().includes(q));
-        document.getElementById('table-body').innerHTML = list.length === 0
-            ? `<tr><td colspan="${days.length + 1}" class="py-10 text-teal-300 font-bold text-[9px] uppercase">Data Kosong</td></tr>`
-            : list.map(name => `<tr><td class="sticky-col uppercase truncate">${name}</td>` + days.map(d => {
-                const v = getShiftForDate(db.schedule, name, d.year, d.month, d.day);
-                const isT = d.day === td.getDate() && d.month === td.getMonth() && d.year === td.getFullYear();
-                const cls = `${d.isSunday ? 'cell-sunday' : ''} ${isT ? 'cell-today' : ''} ${getShiftClass(v)}`;
-                const opts = `<option value=""></option>` + db.config.shifts.map(s => `<option value="${s}" ${v === s ? 'selected' : ''}>${s}</option>`).join('');
-                return `<td class="${cls}"><select ${appMode === 'view' ? 'disabled' : ''} onchange="updateShift('${name.replace(/'/g, "\\'")}', ${d.year}, ${d.month}, ${d.day}, this, ${d.isSunday}, ${isT})" class="shift-input ${cls}">${opts}</select></td>`;
+        const filtered = db.officers.filter(name => name.toLowerCase().includes(search));
+        document.getElementById('table-body').innerHTML = filtered.length === 0
+            ? `<tr><td colspan="${daysToRender.length + 1}" class="py-12 text-teal-300 font-bold text-[9px] uppercase text-center">Data Kosong</td></tr>`
+            : filtered.map(name => `<tr><td class="sticky-col uppercase truncate" title="${name}">${name}</td>` + daysToRender.map(d => {
+                const shiftValue = getShiftForDate(db.schedule, name, d.year, d.month, d.day);
+                const isToday = d.day === tDay && d.month === tMonth && d.year === tYear;
+                const classes = `${d.isSunday ? 'cell-sunday' : ''} ${isToday ? 'cell-today' : ''} ${getShiftClass(shiftValue)}`;
+                let optionsHtml = '<option value=""></option>';
+                db.config.shifts.forEach(sh => {
+                    optionsHtml += `<option value="${sh}" ${shiftValue === sh ? 'selected' : ''}>${sh}</option>`;
+                });
+                const safeName = name.replace(/'/g, "\\'");
+                return `<td class="${classes}"><select ${appMode === 'view' ? 'disabled' : ''} onchange="updateShift('${safeName}', ${d.year}, ${d.month}, ${d.day}, this, ${d.isSunday}, ${isToday})" class="shift-input ${classes}">${optionsHtml}</select></td>`;
             }).join('') + `</tr>`).join('');
+
+        if (shouldScroll) setTimeout(scrollToToday, 300);
     };
 
-    window.updateShift = function (name, y, m, d, el, isSun, isTod) {
-        if (appMode !== 'edit') return;
-        const cn = normalizeFullName(name);
-        db.schedule[cn] = db.schedule[cn] || {};
-        db.schedule[cn][y] = db.schedule[cn][y] || {};
-        db.schedule[cn][y][m] = db.schedule[cn][y][m] || {};
-        db.schedule[cn][y][m][d] = el.value;
-        const cls = `${isSun ? 'cell-sunday' : ''} ${isTod ? 'cell-today' : ''} ${getShiftClass(el.value)}`;
-        el.parentElement.className = cls; el.className = `shift-input ${cls}`;
+    window.updateShift = function (name, year, month, day, el, isSunday, isToday) {
+        if (appMode === 'view') return;
+        const cleanName = normalizeFullName(name);
+        if (!db.schedule[cleanName]) db.schedule[cleanName] = {};
+        if (!db.schedule[cleanName][year]) db.schedule[cleanName][year] = {};
+        if (!db.schedule[cleanName][year][month]) db.schedule[cleanName][year][month] = {};
+        db.schedule[cleanName][year][month][day] = el.value;
+        if (year === 2026 && month === 3) db.schedule[cleanName][day] = el.value;
+
+        const classes = `${isSunday ? 'cell-sunday' : ''} ${isToday ? 'cell-today' : ''} ${getShiftClass(el.value)}`;
+        el.parentElement.className = classes;
+        el.className = `shift-input ${classes}`;
         saveToLocalCache();
     };
 
     window.saveToCloud = async function () {
         const st = await checkSubscriptionStatus();
         if (!st.valid) return openLicenseModal();
-        if (appMode !== 'edit') return showToast("Aktifkan mode Edit dulu");
+        if (appMode === 'view') return;
 
         const btn = document.getElementById('btn-save');
-        btn.disabled = true; btn.innerText = "⏳...";
+        btn.disabled = true; btn.innerHTML = `⏳...`;
+        isSavingCloud = true;
         try {
             syncOfficersMeta();
-            const y = parseInt(document.getElementById('select-year').value);
-            const m = parseInt(document.getElementById('select-month').value);
+            const year = parseInt(document.getElementById('select-year').value);
+            const monthIndex = parseInt(document.getElementById('select-month').value);
+
             await setDoc(SCHEDULE_DOC_REF, {
                 config: db.config,
                 officers: db.officers,
                 schedule: db.schedule,
                 updatedAt: serverTimestamp()
             }, { merge: true });
-            await syncJadwalJagaCollection(y, m);
+
+            await syncJadwalJagaIndexCollection(year, monthIndex);
             saveToLocalCache();
-            showToast("Jadwal perawat tersimpan!");
+            renderTable();
+            showToast("Tersimpan & sinkron dengan Absensi UGD!");
         } catch (e) {
-            alert("Gagal menyimpan ke Firebase!");
+            console.error(e);
+            alert("Gagal Simpan ke Firebase!");
         } finally {
-            btn.disabled = false; btn.innerText = "💾 Simpan";
+            isSavingCloud = false;
+            btn.disabled = false; btn.innerHTML = `<span>💾</span> Simpan`;
         }
     };
 
-    function extractRows(tbl) {
-        return Array.from(tbl.querySelectorAll('tr')).map(tr =>
-            Array.from(tr.querySelectorAll('th,td')).map(c => {
-                const s = c.querySelector('select');
-                return s ? (s.options[s.selectedIndex]?.text || s.value || '').trim() : c.innerText.trim();
-            })
-        );
-    }
-
     window.exportToExcel = function () {
-        const m = monthNames[document.getElementById('select-month').value];
-        const y = document.getElementById('select-year').value;
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(extractRows(document.getElementById('main-table'))), "Jadwal Perawat");
-        XLSX.writeFile(wb, `Jadwal_Perawat_${m}_${y}.xlsx`);
+        const month = monthNames[document.getElementById('select-month').value];
+        const year = document.getElementById('select-year').value;
+        const table = document.getElementById("main-table").cloneNode(true);
+        table.querySelectorAll('select').forEach(sel => {
+            const txt = document.createTextNode(sel.value);
+            sel.parentNode.replaceChild(txt, sel);
+        });
+        const wb = XLSX.utils.table_to_book(table, { sheet: "Jadwal" });
+        const dataArr = XLSX.utils.sheet_to_json(wb.Sheets["Jadwal"], { header: 1 });
+        dataArr.push([], [`Dihasilkan: ${new Date().toLocaleString()}`], [`© 2026 Puskesmas Sampanahan`]);
+        wb.Sheets["Jadwal"] = XLSX.utils.aoa_to_sheet(dataArr);
+        XLSX.writeFile(wb, `Jadwal_Perawat_${month}_${year}.xlsx`);
     };
 
     window.exportToImage = async function (e) {
         const area = document.getElementById('capture-area');
-        const btn = e.currentTarget; const txt = btn.innerText;
-        btn.innerText = "⏳..."; btn.disabled = true;
-        const tw = document.querySelector('.table-wrapper');
-        const oldW = tw.getAttribute('style') || '', oldA = area.getAttribute('style') || '';
+        const btn = e.currentTarget; const originalText = btn.innerHTML;
+        btn.innerHTML = "⏳..."; btn.disabled = true;
+
+        const originalScrollX = window.scrollX; const originalScrollY = window.scrollY;
+        window.scrollTo(0, 0);
+
+        const stickyCols = document.querySelectorAll('.sticky-col');
+        const headers = document.querySelectorAll('th');
+        const tableWrapper = document.querySelector('.table-wrapper');
+        const table = document.getElementById('main-table');
+        const origWrapperStyle = tableWrapper.getAttribute('style') || '';
+        const origAreaStyle = area.getAttribute('style') || '';
+
         document.getElementById('export-header').classList.remove('hidden');
         document.getElementById('export-legend').classList.remove('hidden');
         document.getElementById('capture-footer').style.display = 'flex';
-        tw.style.maxHeight = 'none'; tw.style.overflow = 'visible';
-        area.style.width = Math.max(document.getElementById('main-table').scrollWidth + 40, 720) + 'px';
-        area.querySelectorAll('.sticky-col, table#main-table th').forEach(el => el.style.position = 'static');
+
+        tableWrapper.style.maxHeight = 'none'; tableWrapper.style.overflow = 'visible';
+        area.style.width = table.scrollWidth + 40 + 'px'; area.style.maxWidth = 'none';
+        stickyCols.forEach(el => el.style.position = 'static');
+        headers.forEach(el => el.style.position = 'static');
+
         try {
-            const canvas = await html2canvas(area, { scale: 2, backgroundColor: "#fff" });
-            const a = document.createElement('a');
-            a.download = `Jadwal_Perawat_${monthNames[document.getElementById('select-month').value]}_${document.getElementById('select-year').value}.png`;
-            a.href = canvas.toDataURL('image/png'); a.click();
-            showToast("Foto disimpan!");
-        } catch (_) { alert("Gagal export foto!"); }
-        finally {
+            const canvas = await html2canvas(area, {
+                scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false,
+                width: area.scrollWidth, height: area.scrollHeight
+            });
+            const fileName = `Jadwal_Perawat_${monthNames[document.getElementById('select-month').value]}_${document.getElementById('select-year').value}.png`;
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png', 1.0));
+            const file = new File([blob], fileName, { type: 'image/png' });
+
+            if (navigator.canShare && navigator.canShare({ files: [file] }) && typeof navigator.share === 'function') {
+                try {
+                    await navigator.share({
+                        files: [file],
+                        title: `Jadwal Jaga Perawat Puskesmas Sampanahan`,
+                        text: `Jadwal Jaga Perawat Puskesmas Sampanahan (${monthNames[document.getElementById('select-month').value]} ${document.getElementById('select-year').value})`
+                    });
+                    showToast("Foto Dibagikan!");
+                    return;
+                } catch (shareErr) {
+                    if (shareErr && shareErr.name === 'AbortError') return;
+                }
+            }
+
+            const link = document.createElement('a');
+            link.download = fileName;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            showToast("Foto Disimpan!");
+        } catch (err) {
+            console.error(err);
+            alert("Gagal mengambil foto!");
+        } finally {
             document.getElementById('export-header').classList.add('hidden');
             document.getElementById('export-legend').classList.add('hidden');
             document.getElementById('capture-footer').style.display = 'none';
-            tw.setAttribute('style', oldW); area.setAttribute('style', oldA);
-            area.querySelectorAll('.sticky-col, table#main-table th').forEach(el => el.style.position = 'sticky');
-            btn.innerText = txt; btn.disabled = false;
+            tableWrapper.setAttribute('style', origWrapperStyle);
+            area.setAttribute('style', origAreaStyle);
+            stickyCols.forEach(el => el.style.position = 'sticky');
+            headers.forEach(el => el.style.position = 'sticky');
+            window.scrollTo(originalScrollX, originalScrollY);
+            btn.innerHTML = originalText; btn.disabled = false;
         }
     };
 
@@ -816,35 +1073,57 @@
         try {
             const snap = await getDoc(SCHEDULE_DOC_REF);
             if (snap.exists()) {
-                const d = snap.data() || {};
-                db.officers = normalizeOfficersList([...db.officers, ...(d.officers || [])]);
-                if (d.schedule) db.schedule = { ...d.schedule, ...db.schedule };
-                if (d.config?.shifts?.length) db.config.shifts = d.config.shifts;
+                const data = snap.data() || {};
+                const remoteSched = normalizeScheduleMap(data.schedule);
+                db.officers = normalizeOfficersList([...(data.officers || []), ...db.officers]);
+                db.schedule = { ...remoteSched, ...db.schedule };
+                if (Array.isArray(data.config?.shifts) && data.config.shifts.length > 0) {
+                    db.config.shifts = data.config.shifts;
+                }
                 saveToLocalCache();
             }
-            await syncNursesFromAttendanceDb(true);
+            await syncOfficersFromAttendanceDb(true);
+            if (db.officers.length === 0) db.officers = ["CONTOH PERAWAT"];
             syncOfficersMeta();
-            renderTable();
-            onSnapshot(SCHEDULE_DOC_REF, ds => {
-                if (!ds.exists() || appMode === 'edit') return;
-                const d = ds.data() || {};
+            renderTable(true);
+
+            onSnapshot(SCHEDULE_DOC_REF, docSnap => {
+                if (!docSnap.exists() || appMode === 'edit' || isSavingCloud) return;
+                const d = docSnap.data() || {};
                 if (d.officers) db.officers = normalizeOfficersList(d.officers);
-                if (d.schedule) db.schedule = d.schedule;
-                if (d.config?.shifts?.length) db.config.shifts = d.config.shifts;
+                if (d.schedule) db.schedule = normalizeScheduleMap(d.schedule);
+                if (Array.isArray(d.config?.shifts) && d.config.shifts.length > 0) {
+                    db.config.shifts = d.config.shifts;
+                }
                 syncOfficersMeta();
-                renderTable();
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(db));
+                renderTable(false);
             });
-        } catch (e) {
-            console.warn("Mode offline cache:", e);
+        } catch (error) {
+            console.log("Offline atau error Firestore, menggunakan data cache.", error);
+            if (db.officers.length === 0) {
+                db.officers = ["CONTOH PERAWAT"];
+                renderTable(true);
+            }
         }
     }
 
     window.onload = () => {
         initFilters();
         loadFromLocalCache();
-        renderTable();
         fetchData();
+        applyEditButtonsState();
     };
+</script>
+
+<script>
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./sw.js?v=1777247226404').then(() => {
+                console.log('PWA: ServiceWorker Registered');
+            }).catch(() => {});
+        });
+    }
 </script>
 </body>
 </html>
