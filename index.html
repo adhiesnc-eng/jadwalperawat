@@ -42,18 +42,20 @@
             overflow: auto; max-height: 70vh; border: 1px solid #99f6e4;
             border-radius: 12px; scroll-behavior: smooth; -webkit-overflow-scrolling: touch;
         }
-        table#main-table { border-collapse: separate; border-spacing: 0; width: 100%; }
-        table#main-table th {
+        table#main-table, table#rekap-matrix-table { border-collapse: separate; border-spacing: 0; width: 100%; }
+        table#main-table th, table#rekap-matrix-table th {
             background: #f0fdfa; position: sticky; top: 0; z-index: 20; font-size: 8px;
             font-weight: 800; text-transform: uppercase; color: #0f766e; padding: 8px 4px;
             border-bottom: 2px solid #5eead4; border-right: 1px solid #ccfbf1; white-space: nowrap;
         }
-        @media (min-width: 768px) { table#main-table th { font-size: 10px; padding: 12px 8px; } }
-        table#main-table td {
+        @media (min-width: 768px) { table#main-table th, table#rekap-matrix-table th { font-size: 10px; padding: 12px 8px; } }
+        table#main-table td, table#rekap-matrix-table td {
             padding: 0; border-bottom: 1px solid #ccfbf1; border-right: 1px solid #ccfbf1;
             font-size: 10px; text-align: center; min-width: 45px;
         }
-        @media (min-width: 768px) { table#main-table td { font-size: 11px; min-width: 60px; } }
+        @media (min-width: 768px) { table#main-table td, table#rekap-matrix-table td { font-size: 11px; min-width: 60px; } }
+
+        table#rekap-matrix-table td { height: 42px; padding: 2px; font-weight: 800; }
 
         .sticky-col {
             position: sticky; left: 0; background: #ffffff !important; z-index: 25;
@@ -65,7 +67,7 @@
         @media (min-width: 768px) {
             .sticky-col { min-width: 175px; padding-left: 16px !important; height: 52px; font-size: 11px; }
         }
-        table#main-table th.sticky-col { z-index: 40 !important; background: #f0fdfa !important; color: #115e59; }
+        table#main-table th.sticky-col, table#rekap-matrix-table th.sticky-col { z-index: 40 !important; background: #f0fdfa !important; color: #115e59; }
 
         select.shift-input {
             width: 100%; height: 44px; border: none; background: transparent;
@@ -84,9 +86,12 @@
         .cell-RANAP { background-color: #ccfbf1 !important; color: #115e59 !important; }
         .cell-custom { background-color: #e0f2fe !important; color: #0369a1 !important; }
 
+        .rekap-cell-sedang { box-shadow: inset 0 -3px 0 #f59e0b; }
+        .rekap-cell-sudah { box-shadow: inset 0 -3px 0 #10b981; }
+
         .cell-sunday { color: var(--sunday) !important; }
         th.cell-sunday { background-color: #ffe4e6 !important; color: #be123c !important; }
-        td.cell-sunday:not([class*="cell-"]) { background-color: #fff5f7; }
+        td.cell-sunday:not([class*="cell-"]):not([class*="rekap-cell-"]) { background-color: #fff5f7; }
 
         .cell-today { outline: 2px solid var(--accent); outline-offset: -2px; position: relative; }
         th.cell-today::after {
@@ -115,7 +120,7 @@
             box-shadow: 0 25px 50px -12px rgba(17, 94, 89, 0.25);
             max-height: 90vh; display: flex; flex-direction: column;
         }
-        .modal-card-wide { max-width: 720px; }
+        .modal-card-wide { max-width: 960px; }
         .scroll-list { overflow-y: auto; max-height: 35vh; margin: 12px 0; padding-right: 4px; }
         .list-item {
             display: flex; align-items: center; justify-content: space-between;
@@ -148,13 +153,13 @@
 
 <div id="toast-container"></div>
 
-<!-- MODAL REKAPAN ABSEN & SEDANG JAGA PERAWAT -->
+<!-- MODAL REKAPAN TABEL SCAN ABSEN & SEDANG JAGA -->
 <div id="modal-rekap-absen" class="modal-overlay" onclick="if(event.target === this) closeRekapModal()">
     <div class="modal-card modal-card-wide">
-        <div class="flex justify-between items-start gap-2 mb-3">
+        <div class="flex flex-wrap justify-between items-start gap-2 mb-3">
             <div>
-                <h3 class="font-black text-teal-950 text-base uppercase">Rekap Absen & Sedang Jaga</h3>
-                <p id="rekap-subtitle" class="text-[9px] font-bold text-teal-600 uppercase tracking-widest">Sumber: Log Absensi Aktual Perawat</p>
+                <h3 class="font-black text-teal-950 text-base uppercase">Tabel Rekapan Absen & Sedang Jaga</h3>
+                <p id="rekap-subtitle" class="text-[9px] font-bold text-teal-600 uppercase tracking-widest">Terisi kode shift jika sudah scan absen atau sedang jaga</p>
             </div>
             <div class="flex items-center gap-1.5">
                 <button onclick="loadAttendanceRekap(true)" class="px-2.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-800 rounded-lg text-[8px] font-black uppercase border border-teal-200">
@@ -164,29 +169,45 @@
             </div>
         </div>
 
-        <div class="grid grid-cols-3 gap-2 mb-3">
-            <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-center">
-                <div id="rekap-count-sedang" class="text-base font-black text-amber-800">0</div>
-                <div class="text-[8px] font-black uppercase text-amber-600">Sedang Jaga</div>
+        <!-- PILIHAN BULAN & TAHUN KHUSUS REKAPAN -->
+        <div class="flex flex-col sm:flex-row gap-2 mb-3 bg-teal-50/70 p-2.5 rounded-xl border border-teal-200">
+            <div class="flex-1">
+                <label class="text-[8px] font-black uppercase text-teal-700 block mb-1">Bulan Rekapan</label>
+                <select id="rekap-select-month" onchange="handleRekapPeriodChange()" class="w-full bg-white border border-teal-200 rounded-lg px-2.5 py-2 text-[10px] font-bold text-teal-950 outline-none"></select>
             </div>
-            <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
-                <div id="rekap-count-sudah" class="text-base font-black text-emerald-800">0</div>
-                <div class="text-[8px] font-black uppercase text-emerald-600">Sudah Absen / Jaga</div>
-            </div>
-            <div class="p-2.5 rounded-xl bg-teal-50 border border-teal-200 text-center">
-                <div id="rekap-count-total" class="text-base font-black text-teal-900">0</div>
-                <div class="text-[8px] font-black uppercase text-teal-700">Total Log Perawat</div>
+            <div class="flex-1">
+                <label class="text-[8px] font-black uppercase text-teal-700 block mb-1">Tahun Rekapan</label>
+                <select id="rekap-select-year" onchange="handleRekapPeriodChange()" class="w-full bg-white border border-teal-200 rounded-lg px-2.5 py-2 text-[10px] font-bold text-teal-950 outline-none"></select>
             </div>
         </div>
 
-        <div class="flex flex-wrap gap-2 mb-3">
-            <button id="rekap-tab-all" onclick="setRekapFilter('all')" class="btn-toggle active">Semua (0)</button>
-            <button id="rekap-tab-sedang" onclick="setRekapFilter('sedang')" class="btn-toggle inactive">Sedang Jaga (0)</button>
-            <button id="rekap-tab-sudah" onclick="setRekapFilter('sudah')" class="btn-toggle inactive">Sudah Absen / Jaga (0)</button>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 text-[8px] font-black uppercase">
+            <div class="flex flex-wrap gap-3">
+                <div class="flex items-center gap-1.5">
+                    <span class="inline-block w-3 h-3 rounded-sm bg-emerald-200 border-b-2 border-amber-500"></span>
+                    <span class="text-teal-950">Garis Bawah Kuning = Sedang Jaga</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="inline-block w-3 h-3 rounded-sm bg-emerald-200 border-b-2 border-emerald-500"></span>
+                    <span class="text-teal-950">Garis Bawah Hijau = Sudah Absen</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="inline-block w-3 h-3 rounded-sm bg-white border border-teal-200"></span>
+                    <span class="text-teal-600">Kosong = Belum Scan Absen</span>
+                </div>
+            </div>
+            <div class="text-teal-800">
+                Sedang Jaga: <span id="rekap-count-sedang" class="text-amber-700">0</span> • Sudah Absen: <span id="rekap-count-sudah" class="text-emerald-700">0</span>
+            </div>
         </div>
 
-        <div id="rekap-list-container" class="overflow-y-auto max-h-[50vh] space-y-2 pr-1">
-            <div class="py-10 text-center text-teal-400 font-bold text-[10px] uppercase">Memuat log absensi...</div>
+        <div class="table-wrapper flex-1 min-h-[260px]">
+            <table id="rekap-matrix-table">
+                <thead id="rekap-matrix-head"></thead>
+                <tbody id="rekap-matrix-body">
+                    <tr><td colspan="40" class="py-12 text-teal-400 font-bold uppercase text-[9px]">Memuat tabel rekapan...</td></tr>
+                </tbody>
+            </table>
         </div>
     </div>
 </div>
@@ -398,8 +419,8 @@
         config: { shifts: ["P", "S", "M", "POLI"] }
     };
     let nurseMetaByName = {};
-    let rekapRecords = [];
-    let rekapFilter = 'all';
+    // Map: "NAMA_KEY|YYYY-MM-DD" -> { state: "sedang" | "sudah", shiftCode: string, cellText: string, titleText: string }
+    let scanAttendanceMap = new Map();
     let viewMode = 'monthly';
     let appMode = 'view';
     let isSavingCloud = false;
@@ -470,139 +491,200 @@
         });
     }
 
-    /* ---------- REKAPAN ABSEN & SEDANG JAGA (LOG ABSENSI PERAWAT) ---------- */
-    function extractDateStringFromLog(d) {
-        const raw = d.tanggal ?? d.ymd ?? d.date ?? d.tgl ?? "";
-        if (typeof raw === "string" && raw.trim()) return raw.trim();
-        const ts = d.timestamp ?? d.createdAt ?? d.waktu_masuk ?? d.checkInAt;
-        const dt = ts?.toDate ? ts.toDate() : (ts ? new Date(ts) : null);
+    /* ---------- REKAPAN TABEL: PILIHAN BULAN/TAHUN + KODE SHIFT (P / S / M / DLL) ---------- */
+    function toYmdNormalized(rawDate, tsField, fallbackYM) {
+        if (typeof rawDate === "string" && rawDate.trim()) {
+            const s = rawDate.trim();
+            const mIso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+            if (mIso) {
+                return `${mIso[1]}-${String(mIso[2]).padStart(2, "0")}-${String(mIso[3]).padStart(2, "0")}`;
+            }
+            const mId = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+            if (mId) {
+                return `${mId[3]}-${String(mId[2]).padStart(2, "0")}-${String(mId[1]).padStart(2, "0")}`;
+            }
+        }
+        const dt = tsField?.toDate ? tsField.toDate() : (tsField ? new Date(tsField) : null);
         if (dt && !Number.isNaN(dt.getTime())) {
-            const yyyy = dt.getFullYear();
-            const mm = String(dt.getMonth() + 1).padStart(2, "0");
-            const dd = String(dt.getDate()).padStart(2, "0");
-            return `${yyyy}-${mm}-${dd}`;
+            return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
         }
-        return "";
+        return fallbackYM ? `${fallbackYM}-01` : "";
     }
 
-    function isSameYearMonth(dateStr, targetYM) {
-        if (!dateStr) return false;
-        if (dateStr.startsWith(targetYM)) return true;
-        const parts = dateStr.split(/[/-]/);
-        if (parts.length >= 3) {
-            if (parts[0].length === 4) {
-                return `${parts[0]}-${parts[1].padStart(2, "0")}` === targetYM;
-            }
-            if (parts[2].length === 4) {
-                return `${parts[2]}-${parts[1].padStart(2, "0")}` === targetYM;
-            }
-        }
-        return false;
+    function normalizeShiftCode(rawShift) {
+        const s = String(rawShift || "").trim().toUpperCase();
+        if (!s) return "";
+        if (s === "PAGI") return "P";
+        if (s === "SIANG") return "S";
+        if (s === "MALAM") return "M";
+        return s;
     }
 
-    function isNurseAttendanceLog(d, knownNurseNames) {
+    function inferShiftFromClock(jamMasuk, shiftRaw) {
+        const direct = normalizeShiftCode(shiftRaw);
+        if (direct) return direct;
+        const m = String(jamMasuk || "").match(/(\d{1,2})[:.](\d{2})/);
+        if (!m) return "";
+        const hour = parseInt(m[1], 10);
+        if (hour >= 6 && hour < 13) return "P";
+        if (hour >= 13 && hour < 20) return "S";
+        return "M";
+    }
+
+    function isNurseAttendanceLog(d, knownNurseKeys) {
         if (!d || typeof d !== "object") return false;
         const roleText = String(d.profesi ?? d.role ?? d.jabatan ?? d.kategori ?? "").toLowerCase();
         const idUnik = String(d.id_unik ?? d.idUnik ?? d.uid ?? "").toUpperCase();
         const nama = normalizeFullName(d.nama ?? d.namaLengkap ?? d.nama_lengkap ?? d.namaPetugas ?? "");
-        const isBidanOnly = roleText.includes("bidan") || idUnik.includes("BDN");
-        if (isBidanOnly) return false;
-        const inList = knownNurseNames.has(normalizeNameKey(nama));
-        return roleText.includes("perawat") || roleText.includes("nurse") || roleText.includes("ns") || roleText.includes("ugd") || idUnik.includes("PRW") || idUnik.includes("UGD") || inList;
+        if (roleText.includes("bidan") || idUnik.includes("BDN")) return false;
+        return roleText.includes("perawat") || roleText.includes("nurse") || roleText.includes("ns") || roleText.includes("ugd") || idUnik.includes("PRW") || idUnik.includes("UGD") || knownNurseKeys.has(normalizeNameKey(nama));
     }
 
-    function classifyNurseAttendanceRecord(d, targetYM) {
-        const nama = normalizeFullName(d.nama ?? d.namaLengkap ?? d.nama_lengkap ?? d.namaPetugas ?? "TANPA NAMA");
-        const tanggal = extractDateStringFromLog(d);
-        const shift = String(d.shift ?? d.nama_shift ?? d.kode_shift ?? "-").trim().toUpperCase();
+    function parseScanEntry(d, targetYM) {
+        const nama = normalizeFullName(d.nama ?? d.namaLengkap ?? d.nama_lengkap ?? d.namaPetugas ?? "");
+        if (!nama) return null;
+
+        const ymd = toYmdNormalized(
+            d.tanggal ?? d.ymd ?? d.date ?? d.tgl ?? "",
+            d.timestamp ?? d.createdAt ?? d.waktu_masuk ?? d.checkInAt,
+            targetYM
+        );
+        if (!ymd || !ymd.startsWith(targetYM)) return null;
+
         const jamMasuk = String(d.jam_masuk ?? d.jamMasuk ?? d.checkIn ?? d.waktuMasuk ?? "").trim();
         const jamPulang = String(d.jam_pulang ?? d.jamPulang ?? d.checkOut ?? d.waktuPulang ?? "").trim();
         const statusRaw = String(d.status ?? d.status_jaga ?? d.state ?? "").toLowerCase();
+        const shiftRaw = d.shift ?? d.nama_shift ?? d.kode_shift ?? "";
 
-        const hasCheckIn = Boolean(jamMasuk || statusRaw.includes("sedang") || statusRaw.includes("jaga") || statusRaw.includes("hadir") || statusRaw.includes("masuk"));
-        const hasCheckOut = Boolean(jamPulang || statusRaw.includes("selesai") || statusRaw.includes("pulang") || statusRaw.includes("checkout"));
+        const hasScanIn = Boolean(jamMasuk || statusRaw.includes("sedang") || statusRaw.includes("jaga") || statusRaw.includes("hadir") || statusRaw.includes("masuk") || statusRaw.includes("scan"));
+        const hasScanOut = Boolean(jamPulang || statusRaw.includes("selesai") || statusRaw.includes("pulang") || statusRaw.includes("checkout"));
 
-        if (!hasCheckIn && !hasCheckOut) return null;
+        if (!hasScanIn && !hasScanOut) return null;
 
-        const isSedangJaga = hasCheckIn && !hasCheckOut && !statusRaw.includes("selesai") && !statusRaw.includes("pulang");
+        const isSedangJaga = hasScanIn && !hasScanOut && !statusRaw.includes("selesai") && !statusRaw.includes("pulang");
+        const parts = ymd.split("-").map(Number);
+        const schedCode = getShiftForDate(db.schedule, nama, parts[0], parts[1] - 1, parts[2]);
+        const shiftCode = normalizeShiftCode(shiftRaw) || schedCode || inferShiftFromClock(jamMasuk, "");
+        const cellText = shiftCode || (jamMasuk ? jamMasuk.slice(0, 5) : "✓");
+
         return {
+            key: `${normalizeNameKey(nama)}|${ymd}`,
             nama,
-            tanggal: tanggal || targetYM,
-            shift: shift || "-",
-            jamMasuk: jamMasuk || "-",
-            jamPulang: jamPulang || "-",
-            idUnik: String(d.id_unik ?? d.idUnik ?? "").toUpperCase(),
+            ymd,
             state: isSedangJaga ? "sedang" : "sudah",
-            statusLabel: isSedangJaga ? "Sedang Jaga" : "Sudah Absen / Jaga"
+            shiftCode,
+            cellText,
+            titleText: `${nama} (${ymd}) • Shift: ${shiftCode || "-"} • ${isSedangJaga ? "Sedang Jaga" : "Sudah Absen"} • Masuk: ${jamMasuk || "-"} | Pulang: ${jamPulang || "-"}`
         };
     }
 
-    function renderRekapView() {
-        const sedangList = rekapRecords.filter(r => r.state === "sedang");
-        const sudahList = rekapRecords.filter(r => r.state === "sudah");
+    function initRekapPeriodSelectors() {
+        const rMonth = document.getElementById('rekap-select-month');
+        const rYear = document.getElementById('rekap-select-year');
+        if (rMonth.options.length === 0) {
+            monthNames.forEach((m, i) => rMonth.add(new Option(m, i)));
+        }
+        if (rYear.options.length === 0) {
+            for (let y = now.getFullYear() - 2; y <= now.getFullYear() + 1; y++) {
+                rYear.add(new Option(y, y));
+            }
+        }
+        rMonth.value = String(parseInt(document.getElementById('select-month').value, 10));
+        rYear.value = String(parseInt(document.getElementById('select-year').value, 10));
+    }
 
-        document.getElementById("rekap-count-sedang").innerText = sedangList.length;
-        document.getElementById("rekap-count-sudah").innerText = sudahList.length;
-        document.getElementById("rekap-count-total").innerText = rekapRecords.length;
+    window.handleRekapPeriodChange = function () {
+        loadAttendanceRekap(false);
+    };
 
-        document.getElementById("rekap-tab-all").innerText = `Semua (${rekapRecords.length})`;
-        document.getElementById("rekap-tab-sedang").innerText = `Sedang Jaga (${sedangList.length})`;
-        document.getElementById("rekap-tab-sudah").innerText = `Sudah Absen / Jaga (${sudahList.length})`;
+    function getDaysForRekapPeriod() {
+        const monthSelect = parseInt(document.getElementById('rekap-select-month').value, 10);
+        const yearSelect = parseInt(document.getElementById('rekap-select-year').value, 10);
+        const daysInMonth = new Date(yearSelect, monthSelect + 1, 0).getDate();
+        const daysToRender = [];
 
-        document.getElementById("rekap-tab-all").className = rekapFilter === "all" ? "btn-toggle active" : "btn-toggle inactive";
-        document.getElementById("rekap-tab-sedang").className = rekapFilter === "sedang" ? "btn-toggle active" : "btn-toggle inactive";
-        document.getElementById("rekap-tab-sudah").className = rekapFilter === "sudah" ? "btn-toggle active" : "btn-toggle inactive";
+        for (let d = 1; d <= daysInMonth; d++) {
+            const dateObj = new Date(yearSelect, monthSelect, d);
+            daysToRender.push({
+                day: d,
+                month: monthSelect,
+                year: yearSelect,
+                ymd: `${yearSelect}-${String(monthSelect + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`,
+                isSunday: dateObj.getDay() === 0,
+                dayName: dayNames[dateObj.getDay()]
+            });
+        }
+        return daysToRender;
+    }
 
-        const shown = rekapFilter === "sedang"
-            ? sedangList
-            : (rekapFilter === "sudah" ? sudahList : rekapRecords);
+    function renderRekapMatrixTable() {
+        const mIdx = parseInt(document.getElementById('rekap-select-month').value, 10);
+        const yVal = parseInt(document.getElementById('rekap-select-year').value, 10);
+        const q = document.getElementById('search-nurse').value.toLowerCase();
+        const days = getDaysForRekapPeriod();
 
-        const container = document.getElementById("rekap-list-container");
-        if (shown.length === 0) {
-            container.innerHTML = `<div class="py-10 text-center text-teal-400 font-bold text-[10px] uppercase">Belum ada log absensi perawat pada filter ini</div>`;
+        document.getElementById('rekap-subtitle').innerText =
+            `Rekap Scan Absen Perawat • ${monthNames[mIdx]} ${yVal}`;
+
+        const today = new Date();
+        const tDay = today.getDate(), tMonth = today.getMonth(), tYear = today.getFullYear();
+
+        document.getElementById('rekap-matrix-head').innerHTML = `<tr><th class="sticky-col">Perawat</th>` + days.map(d => {
+            const isToday = d.day === tDay && d.month === tMonth && d.year === tYear;
+            const classes = `${d.isSunday ? 'cell-sunday' : ''} ${isToday ? 'cell-today' : ''}`;
+            return `<th class="${classes}"><div class="mb-0.5">${d.dayName}</div><div class="text-[10px]">${d.day}</div></th>`;
+        }).join('') + `</tr>`;
+
+        const nurses = db.officers.filter(n => n.toLowerCase().includes(q));
+        let countSedang = 0;
+        let countSudah = 0;
+
+        if (nurses.length === 0) {
+            document.getElementById('rekap-matrix-body').innerHTML =
+                `<tr><td colspan="${days.length + 1}" class="py-12 text-teal-300 font-bold text-[9px] uppercase text-center">Data Perawat Kosong</td></tr>`;
+            document.getElementById('rekap-count-sedang').innerText = "0";
+            document.getElementById('rekap-count-sudah').innerText = "0";
             return;
         }
 
-        container.innerHTML = shown.map((item, idx) => {
-            const badgeCls = item.state === "sedang"
-                ? "bg-amber-100 text-amber-800 border-amber-200"
-                : "bg-emerald-100 text-emerald-800 border-emerald-200";
-            return `
-                <div class="p-3 rounded-xl bg-teal-50/50 border border-teal-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <span class="text-[9px] font-mono text-teal-600 font-bold">#${idx + 1}</span>
-                            <span class="text-[11px] font-black uppercase text-teal-950">${item.nama}</span>
-                            <span class="px-2 py-0.5 rounded-full text-[8px] font-black uppercase border ${badgeCls}">${item.statusLabel}</span>
-                        </div>
-                        <div class="text-[9px] font-bold text-teal-600 mt-1">
-                            Tanggal: <span class="text-teal-950">${item.tanggal}</span> • Shift: <span class="text-cyan-800">${item.shift}</span>
-                            ${item.idUnik ? `• ID: <span class="font-mono text-teal-900">${item.idUnik}</span>` : ""}
-                        </div>
-                    </div>
-                    <div class="text-[9px] font-extrabold text-teal-950 bg-white px-2.5 py-1.5 rounded-lg border border-teal-100 shrink-0">
-                        Masuk: <span class="text-emerald-700">${item.jamMasuk}</span> | Pulang: <span class="text-teal-700">${item.jamPulang}</span>
-                    </div>
-                </div>
-            `;
-        }).join("");
+        document.getElementById('rekap-matrix-body').innerHTML = nurses.map(name => {
+            const nKey = normalizeNameKey(name);
+            const cellsHtml = days.map(d => {
+                const isToday = d.day === tDay && d.month === tMonth && d.year === tYear;
+                const entry = scanAttendanceMap.get(`${nKey}|${d.ymd}`);
+
+                if (!entry) {
+                    const baseCls = `${d.isSunday ? 'cell-sunday' : ''} ${isToday ? 'cell-today' : ''}`;
+                    return `<td class="${baseCls}"></td>`;
+                }
+
+                if (entry.state === "sedang") countSedang++;
+                else countSudah++;
+
+                const shiftCls = entry.shiftCode ? getShiftClass(entry.shiftCode) : (entry.state === "sedang" ? "cell-S" : "cell-P");
+                const stateCls = entry.state === "sedang" ? "rekap-cell-sedang" : "rekap-cell-sudah";
+                const cls = `${shiftCls} ${stateCls} ${d.isSunday ? 'cell-sunday' : ''} ${isToday ? 'cell-today' : ''}`;
+                return `<td class="${cls}" title="${entry.titleText.replace(/"/g, '&quot;')}"><span class="text-[9px] md:text-[10px] font-black whitespace-nowrap">${entry.cellText}</span></td>`;
+            }).join('');
+
+            return `<tr><td class="sticky-col uppercase truncate" title="${name}">${name}</td>${cellsHtml}</tr>`;
+        }).join('');
+
+        document.getElementById('rekap-count-sedang').innerText = String(countSedang);
+        document.getElementById('rekap-count-sudah').innerText = String(countSudah);
     }
 
-    window.setRekapFilter = function (mode) {
-        rekapFilter = mode;
-        renderRekapView();
-    };
-
     window.loadAttendanceRekap = async function (showToastWhenDone = false) {
-        const mIdx = parseInt(document.getElementById("select-month").value);
-        const yVal = parseInt(document.getElementById("select-year").value);
+        initRekapPeriodSelectors();
+        const mIdx = parseInt(document.getElementById('rekap-select-month').value, 10);
+        const yVal = parseInt(document.getElementById('rekap-select-year').value, 10);
         const targetYM = `${yVal}-${String(mIdx + 1).padStart(2, "0")}`;
 
-        document.getElementById("rekap-subtitle").innerText = `Log Absensi Perawat • ${monthNames[mIdx]} ${yVal}`;
-        document.getElementById("rekap-list-container").innerHTML = `<div class="py-10 text-center text-teal-400 font-bold text-[10px] uppercase">Memuat log absensi...</div>`;
+        document.getElementById('rekap-matrix-body').innerHTML =
+            `<tr><td colspan="40" class="py-12 text-teal-400 font-bold uppercase text-[9px] text-center">Memuat log scan absensi...</td></tr>`;
 
-        const knownNurses = new Set(db.officers.map(n => normalizeNameKey(n)));
-        const collected = [];
+        const knownKeys = new Set(db.officers.map(n => normalizeNameKey(n)));
+        const nextMap = new Map();
 
         try {
             for (const colName of ATTENDANCE_LOG_COLLECTIONS) {
@@ -611,44 +693,33 @@
 
                 snap.forEach(ds => {
                     const d = ds.data() || {};
-                    if (!isNurseAttendanceLog(d, knownNurses)) return;
-                    const tgl = extractDateStringFromLog(d);
-                    if (tgl && !isSameYearMonth(tgl, targetYM)) return;
-                    const parsed = classifyNurseAttendanceRecord(d, targetYM);
-                    if (parsed) {
-                        collected.push({ ...parsed, _key: `${parsed.nama}|${parsed.tanggal}|${parsed.shift}` });
+                    if (!isNurseAttendanceLog(d, knownKeys)) return;
+                    const parsed = parseScanEntry(d, targetYM);
+                    if (!parsed) return;
+                    const prev = nextMap.get(parsed.key);
+                    if (!prev || parsed.state === "sedang") {
+                        nextMap.set(parsed.key, parsed);
                     }
                 });
 
-                if (collected.length > 0) break;
+                if (nextMap.size > 0) break;
             }
         } catch (err) {
-            console.warn("Gagal memuat log absensi perawat:", err);
+            console.warn("Gagal memuat log scan absensi:", err);
         }
 
-        const dedupMap = new Map();
-        collected.forEach(rec => {
-            const existing = dedupMap.get(rec._key);
-            if (!existing || rec.state === "sedang") {
-                dedupMap.set(rec._key, rec);
-            }
-        });
-
-        rekapRecords = Array.from(dedupMap.values()).sort((a, b) => {
-            if (a.state !== b.state) return a.state === "sedang" ? -1 : 1;
-            return String(b.tanggal).localeCompare(String(a.tanggal));
-        });
-
-        renderRekapView();
-        if (showToastWhenDone) showToast(`Rekap absensi perawat ${monthNames[mIdx]} ${yVal} diperbarui`);
+        scanAttendanceMap = nextMap;
+        renderRekapMatrixTable();
+        if (showToastWhenDone) showToast(`Rekap scan absen ${monthNames[mIdx]} ${yVal} diperbarui`);
     };
 
     window.openRekapModal = function () {
-        document.getElementById("modal-rekap-absen").style.display = "flex";
+        initRekapPeriodSelectors();
+        document.getElementById('modal-rekap-absen').style.display = 'flex';
         loadAttendanceRekap(false);
     };
     window.closeRekapModal = function () {
-        document.getElementById("modal-rekap-absen").style.display = "none";
+        document.getElementById('modal-rekap-absen').style.display = 'none';
     };
 
     /* ---------- LISENSI 1 TAHUN & VOUCHER ---------- */
@@ -1054,13 +1125,13 @@
             if (y === now.getFullYear()) opt.selected = true;
             yearSel.add(opt);
         }
+        initRekapPeriodSelectors();
         updateWeekOptions();
     }
 
     window.handleMonthYearChange = function () {
         updateWeekOptions();
         renderTable();
-        if (document.getElementById("modal-rekap-absen").style.display === "flex") loadAttendanceRekap(false);
     };
 
     function updateWeekOptions() {
@@ -1097,8 +1168,9 @@
     };
 
     function getShiftClass(val) {
-        if (["P", "S", "M", "POLI", "L", "UGD", "RANAP"].includes(val)) return 'cell-' + val;
-        return val ? 'cell-custom' : '';
+        const c = normalizeShiftCode(val);
+        if (["P", "S", "M", "POLI", "L", "UGD", "RANAP"].includes(c)) return 'cell-' + c;
+        return c ? 'cell-custom' : '';
     }
 
     function updateLegends() {
@@ -1170,6 +1242,7 @@
             }).join('') + `</tr>`).join('');
 
         if (shouldScroll) setTimeout(scrollToToday, 300);
+        if (document.getElementById('modal-rekap-absen').style.display === 'flex') renderRekapMatrixTable();
     };
 
     window.updateShift = function (name, year, month, day, el, isSunday, isToday) {
