@@ -8,8 +8,8 @@ const CORE_ASSETS = [
   "./rekap-perawat.html",
   "./admin-lisensi-perawat.html",
   "./manifest.json",
-  "./icon-192.png",
-  "./icon-512.png"
+  "./icon-192 (1).png",
+  "./icon-512 (1).png"
 ];
 
 self.addEventListener("install", (event) => {
