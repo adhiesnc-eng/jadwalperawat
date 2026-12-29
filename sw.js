@@ -1,8 +1,9 @@
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v3";
 const CACHE_NAME = `pkm-jadwal-perawat-${CACHE_VERSION}`;
 
 const CORE_ASSETS = [
   "./",
+  "./index.html",
   "./perawat-jadwal.html",
   "./rekap-perawat.html",
   "./admin-lisensi-perawat.html",
