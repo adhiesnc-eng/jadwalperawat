@@ -119,6 +119,7 @@
             padding: 20px; border: 1px solid #99f6e4;
             box-shadow: 0 25px 50px -12px rgba(17, 94, 89, 0.25);
             max-height: 90vh; display: flex; flex-direction: column;
+            position: relative; z-index: 1001;
         }
         .modal-card-wide { max-width: 960px; }
         .scroll-list { overflow-y: auto; max-height: 35vh; margin: 12px 0; padding-right: 4px; }
@@ -162,22 +163,22 @@
                 <p id="rekap-subtitle" class="text-[9px] font-bold text-teal-600 uppercase tracking-widest">Terisi kode shift jika sudah scan absen atau sedang jaga</p>
             </div>
             <div class="flex items-center gap-1.5">
-                <button onclick="loadAttendanceRekap(true)" class="px-2.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-800 rounded-lg text-[8px] font-black uppercase border border-teal-200">
+                <button type="button" onclick="loadAttendanceRekap(true)" class="px-2.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-800 rounded-lg text-[8px] font-black uppercase border border-teal-200">
                     🔄 Refresh Log
                 </button>
-                <button onclick="closeRekapModal()" class="w-8 h-8 flex items-center justify-center bg-teal-50 rounded-full text-teal-600">✕</button>
+                <button type="button" onclick="closeRekapModal()" class="w-8 h-8 flex items-center justify-center bg-teal-50 rounded-full text-teal-600">✕</button>
             </div>
         </div>
 
         <!-- PILIHAN BULAN & TAHUN KHUSUS REKAPAN -->
-        <div class="flex flex-col sm:flex-row gap-2 mb-3 bg-teal-50/70 p-2.5 rounded-xl border border-teal-200">
+        <div class="flex flex-col sm:flex-row gap-2 mb-3 bg-teal-50/70 p-2.5 rounded-xl border border-teal-200 relative z-10 pointer-events-auto">
             <div class="flex-1">
-                <label class="text-[8px] font-black uppercase text-teal-700 block mb-1">Bulan Rekapan</label>
-                <select id="rekap-select-month" onchange="handleRekapPeriodChange()" class="w-full bg-white border border-teal-200 rounded-lg px-2.5 py-2 text-[10px] font-bold text-teal-950 outline-none"></select>
+                <label for="rekap-select-month" class="text-[8px] font-black uppercase text-teal-700 block mb-1">Bulan Rekapan</label>
+                <select id="rekap-select-month" onchange="handleRekapPeriodChange()" class="w-full bg-white border border-teal-200 rounded-lg px-2.5 py-2 text-[10px] font-bold text-teal-950 outline-none focus:border-teal-600 relative z-10 pointer-events-auto"></select>
             </div>
             <div class="flex-1">
-                <label class="text-[8px] font-black uppercase text-teal-700 block mb-1">Tahun Rekapan</label>
-                <select id="rekap-select-year" onchange="handleRekapPeriodChange()" class="w-full bg-white border border-teal-200 rounded-lg px-2.5 py-2 text-[10px] font-bold text-teal-950 outline-none"></select>
+                <label for="rekap-select-year" class="text-[8px] font-black uppercase text-teal-700 block mb-1">Tahun Rekapan</label>
+                <select id="rekap-select-year" onchange="handleRekapPeriodChange()" class="w-full bg-white border border-teal-200 rounded-lg px-2.5 py-2 text-[10px] font-bold text-teal-950 outline-none focus:border-teal-600 relative z-10 pointer-events-auto"></select>
             </div>
         </div>
 
@@ -631,28 +632,41 @@
         };
     }
 
-    function initRekapPeriodSelectors() {
+    function initRekapPeriodSelectors(forceSyncWithMain = false) {
         const rMonth = document.getElementById('rekap-select-month');
         const rYear = document.getElementById('rekap-select-year');
+        if (!rMonth || !rYear) return;
+
         if (rMonth.options.length === 0) {
-            monthNames.forEach((m, i) => rMonth.add(new Option(m, i)));
+            monthNames.forEach((m, i) => rMonth.add(new Option(m, String(i))));
         }
         if (rYear.options.length === 0) {
             for (let y = now.getFullYear() - 2; y <= now.getFullYear() + 1; y++) {
-                rYear.add(new Option(y, y));
+                rYear.add(new Option(String(y), String(y)));
             }
         }
-        rMonth.value = String(parseInt(document.getElementById('select-month').value, 10));
-        rYear.value = String(parseInt(document.getElementById('select-year').value, 10));
+
+        if (forceSyncWithMain || rMonth.value === "") {
+            const mainMonth = document.getElementById('select-month')?.value;
+            rMonth.value = (mainMonth !== undefined && mainMonth !== "") ? String(mainMonth) : String(now.getMonth());
+        }
+        if (forceSyncWithMain || rYear.value === "") {
+            const mainYear = document.getElementById('select-year')?.value;
+            rYear.value = (mainYear !== undefined && mainYear !== "") ? String(mainYear) : String(now.getFullYear());
+        }
     }
 
     window.handleRekapPeriodChange = function () {
+        initRekapPeriodSelectors(false);
+        renderRekapMatrixTable();
         loadAttendanceRekap(false);
     };
 
     function getDaysForRekapPeriod() {
-        const monthSelect = parseInt(document.getElementById('rekap-select-month').value, 10);
-        const yearSelect = parseInt(document.getElementById('rekap-select-year').value, 10);
+        const rMonth = document.getElementById('rekap-select-month');
+        const rYear = document.getElementById('rekap-select-year');
+        const monthSelect = Number.isNaN(Number(rMonth?.value)) ? now.getMonth() : Number(rMonth.value);
+        const yearSelect = Number.isNaN(Number(rYear?.value)) ? now.getFullYear() : Number(rYear.value);
         const daysInMonth = new Date(yearSelect, monthSelect + 1, 0).getDate();
         const daysToRender = [];
 
@@ -671,9 +685,12 @@
     }
 
     function renderRekapMatrixTable() {
-        const mIdx = parseInt(document.getElementById('rekap-select-month').value, 10);
-        const yVal = parseInt(document.getElementById('rekap-select-year').value, 10);
-        const q = document.getElementById('search-nurse').value.toLowerCase();
+        initRekapPeriodSelectors(false);
+        const rMonth = document.getElementById('rekap-select-month');
+        const rYear = document.getElementById('rekap-select-year');
+        const mIdx = Number.isNaN(Number(rMonth?.value)) ? now.getMonth() : Number(rMonth.value);
+        const yVal = Number.isNaN(Number(rYear?.value)) ? now.getFullYear() : Number(rYear.value);
+        const q = (document.getElementById('search-nurse')?.value || "").toLowerCase();
         const days = getDaysForRekapPeriod();
 
         document.getElementById('rekap-subtitle').innerText =
@@ -728,13 +745,12 @@
     }
 
     window.loadAttendanceRekap = async function (showToastWhenDone = false) {
-        initRekapPeriodSelectors();
-        const mIdx = parseInt(document.getElementById('rekap-select-month').value, 10);
-        const yVal = parseInt(document.getElementById('rekap-select-year').value, 10);
+        initRekapPeriodSelectors(false);
+        const rMonth = document.getElementById('rekap-select-month');
+        const rYear = document.getElementById('rekap-select-year');
+        const mIdx = Number.isNaN(Number(rMonth?.value)) ? now.getMonth() : Number(rMonth.value);
+        const yVal = Number.isNaN(Number(rYear?.value)) ? now.getFullYear() : Number(rYear.value);
         const targetYM = `${yVal}-${String(mIdx + 1).padStart(2, "0")}`;
-
-        document.getElementById('rekap-matrix-body').innerHTML =
-            `<tr><td colspan="40" class="py-12 text-teal-400 font-bold uppercase text-[9px] text-center">Memuat log scan absensi...</td></tr>`;
 
         const knownKeys = new Set(db.officers.map(n => normalizeNameKey(n)));
         const nextMap = new Map();
@@ -767,8 +783,9 @@
     };
 
     window.openRekapModal = function () {
-        initRekapPeriodSelectors();
+        initRekapPeriodSelectors(true);
         document.getElementById('modal-rekap-absen').style.display = 'flex';
+        renderRekapMatrixTable();
         loadAttendanceRekap(false);
     };
     window.closeRekapModal = function () {
@@ -1178,7 +1195,7 @@
             if (y === now.getFullYear()) opt.selected = true;
             yearSel.add(opt);
         }
-        initRekapPeriodSelectors();
+        initRekapPeriodSelectors(true);
         updateWeekOptions();
     }
 
