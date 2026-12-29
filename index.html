@@ -128,7 +128,7 @@
             margin-bottom: 6px; border: 1px solid #99f6e4;
         }
         .action-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-        @media (min-width: 1024px) { .action-grid { display: flex; } }
+        @media (min-width: 1024px) { .action-grid { display: flex; flex-wrap: wrap; } }
 
         .btn-toggle {
             padding: 8px 16px; border-radius: 10px; font-size: 9px;
@@ -306,6 +306,9 @@
         </div>
 
         <div class="action-grid w-full lg:w-auto">
+            <button type="button" id="btn-install-pwa" onclick="triggerPwaInstall()" class="py-3 px-2 md:px-4 bg-teal-50 border border-teal-300 text-teal-900 rounded-xl text-[9px] font-black uppercase flex items-center justify-center gap-1.5 shadow-sm hover:bg-teal-100" title="Instal Aplikasi Jadwal Perawat">
+                <span>📲</span> Install
+            </button>
             <button type="button" data-rekap-btn="true" onclick="openRekapModal()" class="py-3 px-2 md:px-4 bg-white border border-teal-200 text-teal-800 rounded-xl text-[9px] font-black uppercase flex items-center justify-center gap-1.5 shadow-sm hover:bg-teal-50">
                 <span>📊</span> Rekap
             </button>
@@ -425,6 +428,7 @@
     let appMode = 'view';
     let isSavingCloud = false;
     let licenseState = { valid: false, inGrace: false, message: "Memeriksa status lisensi..." };
+    let deferredInstallPrompt = null;
 
     const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
     const dayNames = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
@@ -438,6 +442,55 @@
         container.appendChild(t);
         setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 400); }, 3000);
     }
+
+    /* ---------- MENU / TOMBOL INSTALL PWA ---------- */
+    function isStandaloneMode() {
+        return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+
+    function updateInstallButtonVisibility() {
+        const btn = document.getElementById('btn-install-pwa');
+        if (!btn) return;
+        if (isStandaloneMode()) {
+            btn.classList.add('hidden');
+        } else {
+            btn.classList.remove('hidden');
+        }
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        updateInstallButtonVisibility();
+    });
+
+    window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        updateInstallButtonVisibility();
+        showToast("Aplikasi Jadwal Perawat terpasang!");
+    });
+
+    window.triggerPwaInstall = async function () {
+        if (isStandaloneMode()) {
+            showToast("Aplikasi sudah berjalan di mode instal");
+            return;
+        }
+        if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+            if (choice?.outcome === 'accepted') {
+                showToast("Proses instalasi dimulai...");
+            }
+            return;
+        }
+        const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+        if (isIos) {
+            alert("Di Safari iPhone/iPad: ketuk ikon Bagikan (kotak dengan panah ke atas), lalu pilih 'Add to Home Screen'.");
+        } else {
+            alert("Untuk menginstal: buka menu browser (⋮) lalu pilih 'Install app' atau 'Add to Home screen'.");
+        }
+    };
 
     function normalizeFullName(raw) {
         return String(raw || "").trim().replace(/\s+/g, " ").toUpperCase();
@@ -479,7 +532,7 @@
     }
 
     function applyEditButtonsState() {
-        const editButtons = document.querySelectorAll('.action-grid button:not([onclick^="exportToImage"]):not([data-rekap-btn="true"])');
+        const editButtons = document.querySelectorAll('.action-grid button:not([onclick^="exportToImage"]):not([data-rekap-btn="true"]):not(#btn-install-pwa)');
         editButtons.forEach(btn => {
             if (appMode === 'view') {
                 btn.style.opacity = '0.5';
@@ -1417,6 +1470,7 @@
     }
 
     window.onload = () => {
+        updateInstallButtonVisibility();
         initFilters();
         loadFromLocalCache();
         fetchData();
