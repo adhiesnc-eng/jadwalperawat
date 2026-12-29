@@ -15,10 +15,10 @@
     <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
         <div>
             <h1 class="text-xl font-black uppercase text-teal-950">Admin <span class="text-teal-600">Lisensi & Voucher Perawat</span></h1>
-            <p class="text-[10px] font-bold uppercase text-teal-600 tracking-widest mt-1">Kelola Masa Aktif 1 Tahun Aplikasi Jadwal Perawat</p>
+            <p class="text-[10px] font-bold uppercase text-teal-600 tracking-widest mt-1">Kelola Masa Aktif 1 Tahun & Notifikasi Pengingat Aplikasi Jadwal Perawat</p>
         </div>
         <div class="flex gap-2">
-            <a href="perawat-jadwal.html" class="px-3 py-2 bg-white border border-teal-200 text-teal-800 rounded-xl text-[10px] font-black uppercase">← Editor</a>
+            <a href="index.html" class="px-3 py-2 bg-white border border-teal-200 text-teal-800 rounded-xl text-[10px] font-black uppercase">← Editor</a>
             <button onclick="loadAllData()" class="px-4 py-2 bg-teal-900 text-white rounded-xl text-[10px] font-black uppercase shadow">🔄 Refresh</button>
         </div>
     </div>
@@ -64,8 +64,66 @@
         </div>
     </div>
 
+    <div class="bg-white border border-teal-200 rounded-2xl p-5 shadow-sm mb-6">
+        <h2 class="text-xs font-black uppercase text-teal-800 mb-3">3. Kirim Notifikasi / Pengingat (app_notifications)</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+            <div>
+                <label class="block text-[10px] font-black uppercase text-teal-700 mb-1">Modul Target</label>
+                <select id="notif-module" class="w-full bg-teal-50/50 border border-teal-200 rounded-xl px-3 py-2.5 text-xs font-bold outline-none focus:border-teal-600">
+                    <option value="jadwal_perawat">jadwal_perawat</option>
+                    <option value="jadwal_bidan">jadwal_bidan</option>
+                    <option value="absensi">absensi</option>
+                    <option value="all">all (Semua Modul)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-[10px] font-black uppercase text-teal-700 mb-1">Tingkat Pengingat</label>
+                <select id="notif-level" class="w-full bg-teal-50/50 border border-teal-200 rounded-xl px-3 py-2.5 text-xs font-bold outline-none focus:border-teal-600">
+                    <option value="info">Info</option>
+                    <option value="peringatan">Peringatan</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-[10px] font-black uppercase text-teal-700 mb-1">Judul Pengingat</label>
+                <input type="text" id="notif-title" placeholder="Contoh: Pengingat Finalisasi Jadwal Jaga Perawat" class="w-full bg-teal-50/50 border border-teal-200 rounded-xl px-3 py-2.5 text-xs font-bold outline-none focus:border-teal-600">
+            </div>
+            <div>
+                <label class="block text-[10px] font-black uppercase text-teal-700 mb-1">Waktu Muncul (Opsional, Kosongkan = Langsung)</label>
+                <input type="datetime-local" id="notif-start-at" class="w-full bg-teal-50/50 border border-teal-200 rounded-xl px-3 py-2.5 text-xs font-bold outline-none focus:border-teal-600">
+            </div>
+        </div>
+        <div class="mb-3">
+            <label class="block text-[10px] font-black uppercase text-teal-700 mb-1">Isi Pesan Pengingat</label>
+            <textarea id="notif-message" rows="2" placeholder="Tulis pesan pengingat jadwal jaga perawat, rekap absensi, atau info perpanjangan..." class="w-full bg-teal-50/50 border border-teal-200 rounded-xl px-3 py-2 text-xs font-semibold outline-none focus:border-teal-600"></textarea>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <label class="inline-flex items-center gap-2 text-xs font-bold text-teal-900 cursor-pointer">
+                <input type="checkbox" id="notif-active" checked class="rounded border-teal-300 text-teal-600 focus:ring-teal-500">
+                <span>Status Aktif</span>
+            </label>
+            <button type="button" onclick="sendNotification()" class="px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-[10px] font-black uppercase shadow">
+                🔔 Kirim Notifikasi / Pengingat
+            </button>
+        </div>
+
+        <div class="overflow-x-auto border-t border-teal-100 pt-3">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-teal-50 text-teal-900 text-[9px] font-black uppercase">
+                        <th class="p-2.5 border border-teal-100">Judul & Pesan</th>
+                        <th class="p-2.5 border border-teal-100">Modul</th>
+                        <th class="p-2.5 border border-teal-100 text-center">Tingkat</th>
+                        <th class="p-2.5 border border-teal-100 text-center">Status</th>
+                        <th class="p-2.5 border border-teal-100 text-center">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="notifications-tbody" class="text-[11px] font-semibold"></tbody>
+            </table>
+        </div>
+    </div>
+
     <div class="bg-white border border-teal-200 rounded-2xl p-5 shadow-sm">
-        <h2 class="text-xs font-black uppercase text-teal-800 mb-3">3. Daftar Kode Voucher</h2>
+        <h2 class="text-xs font-black uppercase text-teal-800 mb-3">4. Daftar Kode Voucher</h2>
         <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
                 <thead>
@@ -83,7 +141,7 @@
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
         const app = initializeApp({
             apiKey: "AIzaSyBzxTYsg87Bqn9sVBqzQrO9PckStZ8geME",
@@ -139,6 +197,97 @@
             loadTenants();
         };
 
+        window.sendNotification = async () => {
+            const moduleVal = document.getElementById("notif-module").value;
+            const levelVal = document.getElementById("notif-level").value;
+            const titleVal = document.getElementById("notif-title").value.trim();
+            const messageVal = document.getElementById("notif-message").value.trim();
+            const startRaw = document.getElementById("notif-start-at").value;
+            const activeVal = document.getElementById("notif-active").checked;
+
+            if (!titleVal || !messageVal) return alert("Isi judul dan pesan notifikasi terlebih dahulu!");
+
+            const startDt = startRaw ? new Date(startRaw) : null;
+            const payload = {
+                module: moduleVal,
+                modul: moduleVal,
+                level: levelVal,
+                tingkat: levelVal,
+                title: titleVal,
+                judul: titleVal,
+                message: messageVal,
+                pesan: messageVal,
+                active: activeVal,
+                status: activeVal ? "aktif" : "nonaktif",
+                startAt: startDt && !Number.isNaN(startDt.getTime()) ? Timestamp.fromDate(startDt) : serverTimestamp(),
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp()
+            };
+
+            const docId = `notif_${Date.now()}`;
+            await setDoc(doc(db, "app_notifications", docId), payload);
+            document.getElementById("notif-title").value = "";
+            document.getElementById("notif-message").value = "";
+            document.getElementById("notif-start-at").value = "";
+            document.getElementById("notif-active").checked = true;
+            alert("Notifikasi / pengingat berhasil dikirim ke Firestore (app_notifications).");
+            loadNotifications();
+        };
+
+        window.toggleNotifActive = async (id, nextActive) => {
+            await updateDoc(doc(db, "app_notifications", id), {
+                active: nextActive,
+                status: nextActive ? "aktif" : "nonaktif",
+                updatedAt: serverTimestamp()
+            });
+            loadNotifications();
+        };
+
+        window.deleteNotifDoc = async (id) => {
+            if (!confirm("Hapus notifikasi ini?")) return;
+            await deleteDoc(doc(db, "app_notifications", id));
+            loadNotifications();
+        };
+
+        async function loadNotifications() {
+            const snap = await getDocs(collection(db, "app_notifications"));
+            const tbody = document.getElementById("notifications-tbody");
+            if (!tbody) return;
+            if (snap.empty) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-teal-300 text-[10px]">Belum ada notifikasi/pengingat tersimpan</td></tr>`;
+                return;
+            }
+            const items = snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) }));
+            items.sort((a, b) => {
+                const ta = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : 0;
+                const tb = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : 0;
+                return tb - ta;
+            });
+            tbody.innerHTML = items.map(n => {
+                const isActive = n.active !== false && String(n.status || "").toLowerCase() !== "nonaktif";
+                const isWarn = String(n.level || n.tingkat || "info").toLowerCase().includes("warn") || String(n.level || n.tingkat || "").toLowerCase().includes("peringatan");
+                const startObj = n.startAt?.toDate ? n.startAt.toDate() : null;
+                return `<tr>
+                    <td class="p-2.5 border border-teal-100">
+                        <div class="font-black text-teal-950">${n.title || n.judul || "-"}</div>
+                        <div class="text-[10px] text-slate-600 mt-0.5">${n.message || n.pesan || "-"}</div>
+                        ${startObj ? `<div class="text-[9px] text-teal-600 font-mono mt-0.5">Jadwal: ${startObj.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</div>` : ""}
+                    </td>
+                    <td class="p-2.5 border border-teal-100 font-mono text-[10px] text-teal-800">${n.module || n.modul || "all"}</td>
+                    <td class="p-2.5 border border-teal-100 text-center">
+                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${isWarn ? "bg-amber-100 text-amber-800" : "bg-sky-100 text-sky-800"}">${isWarn ? "Peringatan" : "Info"}</span>
+                    </td>
+                    <td class="p-2.5 border border-teal-100 text-center">
+                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${isActive ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"}">${isActive ? "Aktif" : "Nonaktif"}</span>
+                    </td>
+                    <td class="p-2.5 border border-teal-100 text-center whitespace-nowrap">
+                        <button type="button" onclick="toggleNotifActive('${n.id}', ${!isActive})" class="px-2.5 py-1 bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 rounded-lg text-[9px] font-black uppercase mr-1">${isActive ? "Nonaktifkan" : "Aktifkan"}</button>
+                        <button type="button" onclick="deleteNotifDoc('${n.id}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg text-[9px] font-black uppercase">Hapus</button>
+                    </td>
+                </tr>`;
+            }).join("");
+        }
+
         async function loadTenants() {
             const snap = await getDocs(collection(db, "app_subscriptions"));
             const now = Date.now();
@@ -173,7 +322,7 @@
                 }).join("");
         }
 
-        window.loadAllData = () => { loadTenants(); loadVouchers(); };
+        window.loadAllData = () => { loadTenants(); loadVouchers(); loadNotifications(); };
         loadAllData();
     </script>
 </body>

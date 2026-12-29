@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v5";
+const CACHE_VERSION = "v4";
 const CACHE_NAME = `pkm-jadwal-perawat-${CACHE_VERSION}`;
 
 const CORE_ASSETS = [
@@ -7,8 +7,8 @@ const CORE_ASSETS = [
   "./rekap-perawat.html",
   "./admin-lisensi-perawat.html",
   "./manifest.json",
-  "./icon-192 (1).png",
-  "./icon-512 (2).png"
+  "./icon-192.png",
+  "./icon-512.png"
 ];
 
 self.addEventListener("install", (event) => {

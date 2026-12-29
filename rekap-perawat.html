@@ -40,13 +40,27 @@
     <div id="printMetaLine" style="font-size: 8pt;">Periode: -</div>
   </div>
 
+  <div id="rekap-notif-banner" class="hidden rounded-2xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 no-print">
+    <div class="flex items-start gap-2.5">
+      <span id="rekap-notif-icon" class="text-base mt-0.5">🔔</span>
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="rekap-notif-title" class="text-xs font-black uppercase"></span>
+          <span id="rekap-notif-badge" class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase"></span>
+        </div>
+        <p id="rekap-notif-message" class="text-xs mt-0.5 opacity-90"></p>
+      </div>
+    </div>
+    <button type="button" onclick="dismissRekapNotif()" class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-800 border border-slate-700 self-end sm:self-center">Tutup</button>
+  </div>
+
   <header class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-900 border border-slate-800 p-4 no-print">
     <div>
       <h1 class="text-base sm:text-lg font-extrabold text-white">Rekap Perawat — UPTD Puskesmas Sampanahan</h1>
       <p class="text-xs text-slate-400">Matriks bulanan berdasarkan Jadwal Jaga atau Absensi Aktual</p>
     </div>
     <div class="flex flex-wrap gap-2">
-      <a href="perawat-jadwal.html" class="px-3 py-2 rounded-xl bg-slate-800 text-xs font-bold border border-slate-700">← Editor Jadwal</a>
+      <a href="index.html" class="px-3 py-2 rounded-xl bg-slate-800 text-xs font-bold border border-slate-700">← Editor Jadwal</a>
       <button onclick="exportCSV()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700">⬇️ Export CSV</button>
       <button onclick="window.print()" class="px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-xs font-bold text-white">🖨️ Cetak Full</button>
     </div>
@@ -103,6 +117,69 @@
   const curYM = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
   const isNurse = r => /perawat|nurse|ners|ugd|rawat inap|ranap/i.test(String(r?.profesi || r?.jabatan || r?.role || r?.unit || ""));
   const codeOf = s => { const l = String(s || "").toLowerCase(); return l === "p" || l.includes("pagi") ? "P" : l === "s" || l.includes("siang") ? "S" : l === "m" || l.includes("malam") ? "M" : String(s || "").toUpperCase().slice(0, 3); };
+
+  const REKAP_NOTIF_KEY = "pkm_perawat_app_notifications_cache";
+  let currentRekapNotifId = null;
+
+  function parseNotifTs(v) {
+    if (!v) return null;
+    if (v?.toDate) return v.toDate();
+    const d = new Date(v);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+
+  function renderRekapNotifications(items) {
+    try { localStorage.setItem(REKAP_NOTIF_KEY, JSON.stringify({ items, updatedAt: new Date().toISOString() })); } catch (_) {}
+    const nowMs = Date.now();
+    const due = (items || []).filter(n => {
+      if (!n || n.active === false || String(n.status || "").toLowerCase() === "nonaktif") return false;
+      const mod = String(n.module || n.modul || "all").toLowerCase().trim();
+      if (mod !== "all" && mod !== "absensi" && mod !== "jadwal_perawat") return false;
+      const s = parseNotifTs(n.startAt ?? n.scheduledAt ?? n.dueAt);
+      const e = parseNotifTs(n.endAt ?? n.expiresAt);
+      if (s && nowMs < s.getTime()) return false;
+      if (e && nowMs > e.getTime()) return false;
+      return true;
+    });
+
+    const banner = document.getElementById("rekap-notif-banner");
+    if (!banner || !due.length) {
+      if (banner) banner.classList.add("hidden");
+      return;
+    }
+    const top = due[0];
+    if (String(top.id) === String(currentRekapNotifId)) return;
+    const isWarn = String(top.level || top.tingkat || "info").toLowerCase().includes("warn") || String(top.level || top.tingkat || "").toLowerCase().includes("peringatan");
+    banner.className = isWarn
+      ? "rounded-2xl border border-amber-500/40 bg-amber-950/50 text-amber-100 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 no-print"
+      : "rounded-2xl border border-teal-500/40 bg-teal-950/50 text-teal-100 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 no-print";
+    document.getElementById("rekap-notif-icon").innerText = isWarn ? "⚠️" : "🔔";
+    document.getElementById("rekap-notif-title").innerText = top.title || top.judul || "Pengingat Admin";
+    document.getElementById("rekap-notif-badge").className = isWarn
+      ? "px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-500/20 text-amber-300"
+      : "px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-teal-500/20 text-teal-300";
+    document.getElementById("rekap-notif-badge").innerText = `${isWarn ? "Peringatan" : "Info"} • ${String(top.module || top.modul || "all")}`;
+    document.getElementById("rekap-notif-message").innerText = top.message || top.pesan || "";
+    banner.dataset.notifId = String(top.id);
+    banner.classList.remove("hidden");
+  }
+
+  window.dismissRekapNotif = function () {
+    const banner = document.getElementById("rekap-notif-banner");
+    currentRekapNotifId = banner?.dataset?.notifId || null;
+    if (banner) banner.classList.add("hidden");
+  };
+
+  try {
+    const cached = JSON.parse(localStorage.getItem(REKAP_NOTIF_KEY) || "null");
+    if (Array.isArray(cached?.items)) renderRekapNotifications(cached.items);
+  } catch (_) {}
+
+  onSnapshot(collection(db, "app_notifications"), snap => {
+    const list = snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) }));
+    list.sort((a, b) => (parseNotifTs(b.startAt ?? b.scheduledAt ?? b.createdAt)?.getTime() || 0) - (parseNotifTs(a.startAt ?? a.scheduledAt ?? a.createdAt)?.getTime() || 0));
+    renderRekapNotifications(list);
+  }, () => {});
 
   function subscribeSched(ym) {
     if (unsubSched) unsubSched();

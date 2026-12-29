@@ -154,6 +154,50 @@
 
 <div id="toast-container"></div>
 
+<!-- BANNER & MODAL NOTIFIKASI PENGINGAT ADMIN -->
+<div id="admin-notif-banner" class="hidden max-w-full mx-auto mb-3 rounded-2xl border px-4 py-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 animate-slideIn">
+    <div class="flex items-start gap-2.5">
+        <span id="admin-notif-icon" class="text-base leading-none mt-0.5">🔔</span>
+        <div>
+            <div class="flex flex-wrap items-center gap-2">
+                <span id="admin-notif-title" class="text-xs font-black uppercase tracking-wide"></span>
+                <span id="admin-notif-badge" class="px-2 py-0.5 rounded-full text-[8px] font-black uppercase"></span>
+                <span id="admin-notif-time" class="text-[9px] font-semibold opacity-75"></span>
+            </div>
+            <p id="admin-notif-message" class="text-xs font-semibold mt-0.5 leading-snug"></p>
+        </div>
+    </div>
+    <div class="flex items-center gap-1.5 self-end sm:self-center shrink-0">
+        <button type="button" onclick="openNotificationsModal()" class="px-2.5 py-1 rounded-lg text-[9px] font-black uppercase bg-white/80 hover:bg-white border border-current/20">
+            Semua (<span id="admin-notif-count">0</span>)
+        </button>
+        <button type="button" onclick="dismissCurrentNotification()" class="px-2 py-1 rounded-lg text-[9px] font-black uppercase opacity-75 hover:opacity-100">
+            ✕
+        </button>
+    </div>
+</div>
+
+<div id="modal-notifications" class="modal-overlay" onclick="if(event.target === this) closeNotificationsModal()">
+    <div class="modal-card">
+        <div class="flex justify-between items-center mb-3">
+            <div>
+                <h3 class="font-black text-teal-950 text-base uppercase">Pengingat & Notifikasi Admin</h3>
+                <p class="text-[9px] font-bold text-teal-600 uppercase tracking-widest">Tersimpan Offline (localStorage & Firestore)</p>
+            </div>
+            <button type="button" onclick="closeNotificationsModal()" class="w-8 h-8 flex items-center justify-center bg-teal-50 rounded-full text-teal-600">✕</button>
+        </div>
+        <div id="notifications-list-container" class="scroll-list" style="max-height: 55vh;"></div>
+        <div class="border-t border-teal-100 pt-3 flex justify-between items-center">
+            <button type="button" onclick="refreshNotificationsCache()" class="px-3 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 text-[9px] font-black uppercase border border-teal-200">
+                🔄 Sinkron Notifikasi
+            </button>
+            <button type="button" onclick="closeNotificationsModal()" class="px-4 py-2 rounded-xl bg-teal-900 text-white text-[9px] font-black uppercase">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+
 <!-- MODAL REKAPAN TABEL SCAN ABSEN & SEDANG JAGA -->
 <div id="modal-rekap-absen" class="modal-overlay" onclick="if(event.target === this) closeRekapModal()">
     <div class="modal-card modal-card-wide">
@@ -282,7 +326,7 @@
                 🔓 Aktifkan / Perpanjang +1 Tahun
             </button>
             <p class="text-[9px] text-slate-500 text-center pt-1">
-                Satu kode hanya dapat digunakan 1 kali. Belum punya kode? Hubungi admin untuk perpanjangan.
+                Mode Edit & Simpan tetap aktif offline. Kode voucher bersifat opsional untuk info masa aktif 1 tahun.
             </p>
         </div>
     </div>
@@ -307,6 +351,9 @@
         </div>
 
         <div class="action-grid w-full lg:w-auto">
+            <button type="button" id="btn-open-notif" onclick="openNotificationsModal()" class="py-3 px-2 md:px-4 bg-amber-50 border border-amber-300 text-amber-900 rounded-xl text-[9px] font-black uppercase flex items-center justify-center gap-1.5 shadow-sm hover:bg-amber-100 relative" title="Pengingat & Notifikasi Admin">
+                <span>🔔</span> Info <span id="header-notif-dot" class="hidden w-2 h-2 rounded-full bg-rose-500"></span>
+            </button>
             <button type="button" id="btn-install-pwa" onclick="triggerPwaInstall()" class="py-3 px-2 md:px-4 bg-teal-50 border border-teal-300 text-teal-900 rounded-xl text-[9px] font-black uppercase flex items-center justify-center gap-1.5 shadow-sm hover:bg-teal-100" title="Instal Aplikasi Jadwal Perawat">
                 <span>📲</span> Install
             </button>
@@ -411,6 +458,8 @@
     const ATTENDANCE_LOG_COLLECTIONS = ["absensi_jaga", "absensi_ugd", "log_absensi", "riwayat_absensi", "kehadiran", "absensi"];
     const LOCAL_STORAGE_KEY = "schedule_perawat_db_cache";
     const SCHED_BACKUP_PREFIX = "ugd_jadwal_jaga_backup_";
+    const NOTIFICATIONS_STORAGE_KEY = "pkm_perawat_app_notifications_cache";
+    const DISMISSED_NOTIF_KEY = "pkm_perawat_dismissed_notif_ids";
 
     const app = initializeApp(firebaseConfig);
     const firestoreDb = getFirestore(app);
@@ -423,13 +472,13 @@
         config: { shifts: ["P", "S", "M", "POLI"] }
     };
     let nurseMetaByName = {};
-    // Map: "NAMA_KEY|YYYY-MM-DD" -> { state: "sedang" | "sudah", shiftCode: string, cellText: string, titleText: string }
     let scanAttendanceMap = new Map();
     let viewMode = 'monthly';
     let appMode = 'view';
     let isSavingCloud = false;
-    let licenseState = { valid: false, inGrace: false, message: "Memeriksa status lisensi..." };
+    let licenseState = { valid: true, inGrace: false, message: "Mode Pengingat Aktif (Bebas Edit & Simpan Offline)" };
     let deferredInstallPrompt = null;
+    let activeNotificationsList = [];
 
     const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
     const dayNames = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
@@ -444,6 +493,201 @@
         setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 400); }, 3000);
     }
 
+    /* ---------- NOTIFIKASI & PENGINGAT ADMIN (OFFLINE CACHE + FIRESTORE) ---------- */
+    function parseNotifDate(val) {
+        if (!val) return null;
+        if (val?.toDate) return val.toDate();
+        const dt = new Date(val);
+        return Number.isNaN(dt.getTime()) ? null : dt;
+    }
+
+    function isNotificationDue(n) {
+        if (!n || n.active === false || String(n.status || "").toLowerCase() === "nonaktif" || String(n.status || "").toLowerCase() === "inactive") {
+            return false;
+        }
+        const mod = String(n.module || n.modul || "all").toLowerCase().trim();
+        if (mod !== "all" && mod !== "jadwal_perawat" && mod !== "absensi") {
+            return false;
+        }
+        const nowMs = Date.now();
+        const startDt = parseNotifDate(n.startAt ?? n.scheduledAt ?? n.dueAt ?? n.tanggal_mulai);
+        const endDt = parseNotifDate(n.endAt ?? n.expiresAt ?? n.tanggal_selesai);
+        if (startDt && nowMs < startDt.getTime()) return false;
+        if (endDt && nowMs > endDt.getTime()) return false;
+        return true;
+    }
+
+    function saveNotificationsToLocal(list) {
+        try {
+            localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, JSON.stringify({
+                items: list,
+                updatedAt: new Date().toISOString()
+            }));
+        } catch (_) {}
+    }
+
+    function loadNotificationsFromLocal() {
+        try {
+            const raw = localStorage.getItem(NOTIFICATIONS_STORAGE_KEY);
+            if (!raw) return [];
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed?.items) ? parsed.items : [];
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function getDismissedNotifIds() {
+        try {
+            const raw = localStorage.getItem(DISMISSED_NOTIF_KEY);
+            const arr = raw ? JSON.parse(raw) : [];
+            return new Set(Array.isArray(arr) ? arr : []);
+        } catch (_) {
+            return new Set();
+        }
+    }
+
+    function markNotifDismissed(id) {
+        if (!id) return;
+        const set = getDismissedNotifIds();
+        set.add(String(id));
+        try {
+            localStorage.setItem(DISMISSED_NOTIF_KEY, JSON.stringify(Array.from(set)));
+        } catch (_) {}
+    }
+
+    function renderNotificationsUI() {
+        const dueItems = activeNotificationsList.filter(isNotificationDue);
+        const dismissed = getDismissedNotifIds();
+        const visibleBannerItems = dueItems.filter(n => !dismissed.has(String(n.id)));
+
+        const banner = document.getElementById("admin-notif-banner");
+        const dot = document.getElementById("header-notif-dot");
+        const countEl = document.getElementById("admin-notif-count");
+
+        if (dot) dot.classList.toggle("hidden", dueItems.length === 0);
+        if (countEl) countEl.innerText = String(dueItems.length);
+        if (!banner) return;
+
+        if (visibleBannerItems.length === 0) {
+            banner.classList.add("hidden");
+            return;
+        }
+
+        const top = visibleBannerItems[0];
+        banner.dataset.currentNotifId = String(top.id);
+        const isWarning = String(top.level || top.tingkat || "info").toLowerCase().includes("warn") || String(top.level || top.tingkat || "").toLowerCase().includes("peringatan");
+
+        banner.className = isWarning
+            ? "max-w-full mx-auto mb-3 rounded-2xl border border-amber-300 bg-amber-50 text-amber-950 px-4 py-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 animate-slideIn"
+            : "max-w-full mx-auto mb-3 rounded-2xl border border-teal-300 bg-teal-50 text-teal-950 px-4 py-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 animate-slideIn";
+
+        document.getElementById("admin-notif-icon").innerText = isWarning ? "⚠️" : "🔔";
+        document.getElementById("admin-notif-title").innerText = top.title || top.judul || "Pengingat Admin";
+        const badge = document.getElementById("admin-notif-badge");
+        badge.className = isWarning
+            ? "px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-amber-200 text-amber-900"
+            : "px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-teal-200 text-teal-900";
+        badge.innerText = `${isWarning ? "Peringatan" : "Info"} • ${String(top.module || top.modul || "all").toUpperCase()}`;
+
+        const dtObj = parseNotifDate(top.startAt ?? top.scheduledAt ?? top.createdAt);
+        document.getElementById("admin-notif-time").innerText = dtObj ? dtObj.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }) : "";
+        document.getElementById("admin-notif-message").innerText = top.message || top.pesan || "";
+        banner.classList.remove("hidden");
+    }
+
+    window.dismissCurrentNotification = function () {
+        const banner = document.getElementById("admin-notif-banner");
+        const id = banner?.dataset?.currentNotifId;
+        if (id) markNotifDismissed(id);
+        renderNotificationsUI();
+    };
+
+    window.openNotificationsModal = function () {
+        const dueItems = activeNotificationsList.filter(isNotificationDue);
+        const listEl = document.getElementById("notifications-list-container");
+        if (!dueItems.length) {
+            listEl.innerHTML = `<div class="p-6 text-center text-xs font-bold text-teal-500">Tidak ada pengingat aktif untuk jadwal/absensi perawat saat ini.</div>`;
+        } else {
+            listEl.innerHTML = dueItems.map(n => {
+                const isWarning = String(n.level || n.tingkat || "info").toLowerCase().includes("warn") || String(n.level || n.tingkat || "").toLowerCase().includes("peringatan");
+                const dtObj = parseNotifDate(n.startAt ?? n.scheduledAt ?? n.createdAt);
+                return `
+                    <div class="p-3 rounded-xl border mb-2 ${isWarning ? "bg-amber-50/80 border-amber-200 text-amber-950" : "bg-teal-50/80 border-teal-200 text-teal-950"}">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <span class="text-[11px] font-black uppercase">${n.title || n.judul || "Pengingat"}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[8px] font-black uppercase ${isWarning ? "bg-amber-200 text-amber-900" : "bg-teal-200 text-teal-900"}">${isWarning ? "Peringatan" : "Info"}</span>
+                        </div>
+                        <p class="text-[11px] font-medium leading-snug">${n.message || n.pesan || ""}</p>
+                        <div class="text-[9px] font-bold opacity-70 mt-1.5 flex justify-between">
+                            <span>Modul: ${String(n.module || n.modul || "all")}</span>
+                            <span>${dtObj ? dtObj.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }) : ""}</span>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+        document.getElementById("modal-notifications").style.display = "flex";
+    };
+
+    window.closeNotificationsModal = function () {
+        document.getElementById("modal-notifications").style.display = "none";
+    };
+
+    window.refreshNotificationsCache = async function () {
+        const cached = loadNotificationsFromLocal();
+        if (cached.length > 0 && activeNotificationsList.length === 0) {
+            activeNotificationsList = cached;
+            renderNotificationsUI();
+        }
+        try {
+            const snap = await getDocs(collection(firestoreDb, "app_notifications"));
+            const items = snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) }));
+            items.sort((a, b) => {
+                const ta = parseNotifDate(a.startAt ?? a.scheduledAt ?? a.createdAt)?.getTime() || 0;
+                const tb = parseNotifDate(b.startAt ?? b.scheduledAt ?? b.createdAt)?.getTime() || 0;
+                return tb - ta;
+            });
+            activeNotificationsList = items;
+            saveNotificationsToLocal(items);
+            renderNotificationsUI();
+            showToast("Notifikasi pengingat diperbarui");
+        } catch (_) {
+            activeNotificationsList = loadNotificationsFromLocal();
+            renderNotificationsUI();
+            showToast("Mode offline: memakai cache notifikasi lokal");
+        }
+    };
+
+    function initNotificationsListener() {
+        const cached = loadNotificationsFromLocal();
+        if (cached.length > 0) {
+            activeNotificationsList = cached;
+            renderNotificationsUI();
+        }
+        try {
+            onSnapshot(collection(firestoreDb, "app_notifications"), (snap) => {
+                const items = snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) }));
+                items.sort((a, b) => {
+                    const ta = parseNotifDate(a.startAt ?? a.scheduledAt ?? a.createdAt)?.getTime() || 0;
+                    const tb = parseNotifDate(b.startAt ?? b.scheduledAt ?? b.createdAt)?.getTime() || 0;
+                    return tb - ta;
+                });
+                activeNotificationsList = items;
+                saveNotificationsToLocal(items);
+                renderNotificationsUI();
+            }, (err) => {
+                console.warn("Offline/listener app_notifications fallback ke cache:", err);
+                activeNotificationsList = loadNotificationsFromLocal();
+                renderNotificationsUI();
+            });
+        } catch (_) {
+            activeNotificationsList = loadNotificationsFromLocal();
+            renderNotificationsUI();
+        }
+        setInterval(() => renderNotificationsUI(), 60000);
+    }
+
     /* ---------- MENU / TOMBOL INSTALL PWA ---------- */
     function isStandaloneMode() {
         return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -452,11 +696,8 @@
     function updateInstallButtonVisibility() {
         const btn = document.getElementById('btn-install-pwa');
         if (!btn) return;
-        if (isStandaloneMode()) {
-            btn.classList.add('hidden');
-        } else {
-            btn.classList.remove('hidden');
-        }
+        if (isStandaloneMode()) btn.classList.add('hidden');
+        else btn.classList.remove('hidden');
     }
 
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -480,9 +721,7 @@
             deferredInstallPrompt.prompt();
             const choice = await deferredInstallPrompt.userChoice;
             deferredInstallPrompt = null;
-            if (choice?.outcome === 'accepted') {
-                showToast("Proses instalasi dimulai...");
-            }
+            if (choice?.outcome === 'accepted') showToast("Proses instalasi dimulai...");
             return;
         }
         const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -533,7 +772,7 @@
     }
 
     function applyEditButtonsState() {
-        const editButtons = document.querySelectorAll('.action-grid button:not([onclick^="exportToImage"]):not([data-rekap-btn="true"]):not(#btn-install-pwa)');
+        const editButtons = document.querySelectorAll('.action-grid button:not([onclick^="exportToImage"]):not([data-rekap-btn="true"]):not(#btn-install-pwa):not(#btn-open-notif)');
         editButtons.forEach(btn => {
             if (appMode === 'view') {
                 btn.style.opacity = '0.5';
@@ -550,13 +789,9 @@
         if (typeof rawDate === "string" && rawDate.trim()) {
             const s = rawDate.trim();
             const mIso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-            if (mIso) {
-                return `${mIso[1]}-${String(mIso[2]).padStart(2, "0")}-${String(mIso[3]).padStart(2, "0")}`;
-            }
+            if (mIso) return `${mIso[1]}-${String(mIso[2]).padStart(2, "0")}-${String(mIso[3]).padStart(2, "0")}`;
             const mId = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
-            if (mId) {
-                return `${mId[3]}-${String(mId[2]).padStart(2, "0")}-${String(mId[1]).padStart(2, "0")}`;
-            }
+            if (mId) return `${mId[3]}-${String(mId[2]).padStart(2, "0")}-${String(mId[1]).padStart(2, "0")}`;
         }
         const dt = tsField?.toDate ? tsField.toDate() : (tsField ? new Date(tsField) : null);
         if (dt && !Number.isNaN(dt.getTime())) {
@@ -792,37 +1027,42 @@
         document.getElementById('modal-rekap-absen').style.display = 'none';
     };
 
-    /* ---------- LISENSI 1 TAHUN & VOUCHER ---------- */
+    /* ---------- LISENSI 1 TAHUN & VOUCHER (MODE PENGINGAT / TIDAK MENGUNCI EDIT & SIMPAN) ---------- */
     function updateLicenseUI() {
         const badge = document.getElementById('license-badge-btn');
         const box = document.getElementById('license-modal-status');
         if (licenseState.valid && !licenseState.inGrace) {
             badge.className = "px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-emerald-100 text-emerald-700 border border-emerald-200";
-            badge.innerText = `✓ Aktif (${licenseState.daysLeft} hari)`;
+            badge.innerText = licenseState.daysLeft !== undefined ? `🔔 Pengingat • Aktif (${licenseState.daysLeft} hr)` : "🔔 Mode Pengingat Aktif";
             box.className = "p-3 rounded-xl border text-[11px] font-bold mb-3 bg-emerald-50 border-emerald-200 text-emerald-900";
         } else if (licenseState.valid && licenseState.inGrace) {
             badge.className = "px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-amber-100 text-amber-700 border border-amber-200";
-            badge.innerText = `⚠ Masa Tenggang (${licenseState.graceLeft} hari)`;
+            badge.innerText = `🔔 Masa Tenggang (${licenseState.graceLeft} hr)`;
             box.className = "p-3 rounded-xl border text-[11px] font-bold mb-3 bg-amber-50 border-amber-200 text-amber-900";
         } else {
-            badge.className = "px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-rose-100 text-rose-700 border border-rose-200";
-            badge.innerText = "✕ Lisensi Expired";
-            box.className = "p-3 rounded-xl border text-[11px] font-bold mb-3 bg-rose-50 border-rose-200 text-rose-800";
+            badge.className = "px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-amber-100 text-amber-800 border border-amber-200";
+            badge.innerText = "🔔 Info Masa Aktif";
+            box.className = "p-3 rounded-xl border text-[11px] font-bold mb-3 bg-amber-50 border-amber-200 text-amber-900";
         }
-        box.innerText = licenseState.message || licenseState.reason || "Status tidak diketahui.";
+        box.innerText = licenseState.message || licenseState.reason || "Mode pengingat aktif. Editor & penyimpanan lokal tetap dapat digunakan.";
     }
 
     async function checkSubscriptionStatus() {
+        if (!navigator.onLine) {
+            licenseState = { valid: true, inGrace: false, message: "Mode Offline: Editor & penyimpanan lokal aktif tanpa blokir." };
+            updateLicenseUI();
+            return licenseState;
+        }
         try {
             const snap = await getDoc(SUB_DOC_REF);
             if (!snap.exists()) {
-                licenseState = { valid: false, inGrace: false, reason: "Lisensi belum terdaftar. Masukkan kode voucher 1 tahun untuk aktivasi." };
+                licenseState = { valid: true, inGrace: false, message: "Mode Pengingat Aktif: Lisensi belum terdaftar (editor & simpan tetap terbuka)." };
                 updateLicenseUI();
                 return licenseState;
             }
             const sub = snap.data() || {};
             if (sub.status === "suspended") {
-                licenseState = { valid: false, inGrace: false, reason: "Langganan dinonaktifkan oleh admin." };
+                licenseState = { valid: true, inGrace: false, message: "Info Admin: Status langganan ditandai nonaktif/ditangguhkan. Editor & simpan lokal tetap dapat dipakai." };
                 updateLicenseUI();
                 return licenseState;
             }
@@ -837,13 +1077,13 @@
                 licenseState = { valid: true, inGrace: false, daysLeft, expiresAt: expDate, message: `Aktif s.d. ${expDate.toLocaleDateString("id-ID")} (sisa ${daysLeft} hari).` };
             } else if (nowMs <= graceEndMs) {
                 const graceLeft = Math.ceil((graceEndMs - nowMs) / 86400000);
-                licenseState = { valid: true, inGrace: true, graceLeft, expiresAt: expDate, message: `Masa tenggang ${graceLeft} hari (habis ${expDate.toLocaleDateString("id-ID")}). Segera perpanjang.` };
+                licenseState = { valid: true, inGrace: true, graceLeft, expiresAt: expDate, message: `Pengingat masa tenggang ${graceLeft} hari (habis ${expDate.toLocaleDateString("id-ID")}).` };
             } else {
-                licenseState = { valid: false, inGrace: false, expiresAt: expDate, reason: `Langganan 1 tahun berakhir pada ${expDate.toLocaleDateString("id-ID")}. Mode Edit & Simpan dikunci.` };
+                licenseState = { valid: true, inGrace: false, expiresAt: expDate, message: `Pengingat: Masa aktif 1 tahun berakhir ${expDate.toLocaleDateString("id-ID")}. Mode Edit & Simpan tetap aktif.` };
             }
         } catch (err) {
-            console.warn("Gagal cek lisensi:", err);
-            licenseState = { valid: false, inGrace: false, reason: "Tidak dapat memverifikasi lisensi ke server (cek koneksi internet)." };
+            console.warn("Gagal cek lisensi (mode offline/pengingat tetap aktif):", err);
+            licenseState = { valid: true, inGrace: false, message: "Info: Tidak dapat terhubung ke server lisensi. Mode Edit & Simpan tetap aktif." };
         }
         updateLicenseUI();
         return licenseState;
@@ -917,6 +1157,10 @@
     }
 
     window.syncOfficersFromAttendanceDb = async function (silent = false) {
+        if (!navigator.onLine) {
+            if (!silent) showToast("Mode offline: memakai daftar perawat lokal");
+            return;
+        }
         try {
             const nurseNames = [];
             const fallbackNames = [];
@@ -1055,11 +1299,7 @@
         localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(db));
     }
 
-    window.setAppMode = async function (mode) {
-        if (mode === 'edit') {
-            const st = await checkSubscriptionStatus();
-            if (!st.valid) { openLicenseModal(); return; }
-        }
+    window.setAppMode = function (mode) {
         appMode = mode;
         document.getElementById('app-mode-view').className = mode === 'view' ? 'btn-toggle active flex-1 text-center' : 'btn-toggle inactive flex-1 text-center';
         document.getElementById('app-mode-edit').className = mode === 'edit' ? 'btn-toggle active flex-1 text-center' : 'btn-toggle inactive flex-1 text-center';
@@ -1331,8 +1571,6 @@
     };
 
     window.saveToCloud = async function () {
-        const st = await checkSubscriptionStatus();
-        if (!st.valid) return openLicenseModal();
         if (appMode === 'view') return;
 
         const btn = document.getElementById('btn-save');
@@ -1343,6 +1581,23 @@
             const year = parseInt(document.getElementById('select-year').value);
             const monthIndex = parseInt(document.getElementById('select-month').value);
 
+            saveToLocalCache();
+            const ym = `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
+            const daysMap = buildMonthlyDaysForIndex(year, monthIndex);
+            try {
+                localStorage.setItem(SCHED_BACKUP_PREFIX + ym, JSON.stringify({
+                    bulan: ym,
+                    days: daysMap,
+                    saved_at: new Date().toISOString()
+                }));
+            } catch (_) {}
+
+            if (!navigator.onLine) {
+                renderTable();
+                showToast("Offline: Tersimpan di penyimpanan lokal perangkat!");
+                return;
+            }
+
             await setDoc(SCHEDULE_DOC_REF, {
                 config: db.config,
                 officers: db.officers,
@@ -1351,12 +1606,13 @@
             }, { merge: true });
 
             await syncJadwalJagaIndexCollection(year, monthIndex);
-            saveToLocalCache();
             renderTable();
             showToast("Tersimpan & sinkron dengan Absensi UGD!");
         } catch (e) {
             console.error(e);
-            alert("Gagal Simpan ke Firebase!");
+            saveToLocalCache();
+            renderTable();
+            showToast("Tersimpan lokal (sinkron cloud tertunda saat offline/gangguan)");
         } finally {
             isSavingCloud = false;
             btn.disabled = false; btn.innerHTML = `<span>💾</span> Simpan`;
@@ -1490,6 +1746,7 @@
         updateInstallButtonVisibility();
         initFilters();
         loadFromLocalCache();
+        initNotificationsListener();
         fetchData();
         applyEditButtonsState();
     };
