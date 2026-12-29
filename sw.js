@@ -9,7 +9,7 @@ const CORE_ASSETS = [
   "./admin-lisensi-perawat.html",
   "./manifest.json",
   "./icon-192 (1).png",
-  "./icon-512 (1).png"
+  "./icon-512 (2).png"
 ];
 
 self.addEventListener("install", (event) => {
